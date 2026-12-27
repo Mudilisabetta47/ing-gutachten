@@ -26,6 +26,20 @@ for (const path of PAGES) {
   });
 }
 
+// Regression: a clipped element never intersects, so masked photographs stayed invisible.
+for (const path of ['/', '/fleet', '/services/chauffeurservice']) {
+  test(`masked photographs on ${path} are uncovered when scrolled to`, async ({ page }) => {
+    await page.goto(path);
+    const masks = page.locator('[data-mask]');
+    const count = await masks.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      await masks.nth(i).locator('..').scrollIntoViewIfNeeded();
+      await expect(masks.nth(i)).toHaveCSS('clip-path', /^(none|inset\(0%.*\))$/);
+    }
+  });
+}
+
 test('SEO basics: canonical, alternates, structured data and sitemap', async ({ page, request }) => {
   await page.goto('/chauffeurservice/bremen');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/chauffeurservice\/bremen$/);

@@ -77,6 +77,7 @@ function Entry({ item, index, active, onActive }: { item: FleetClass; index: num
  */
 export function FleetShowcase({ classes }: { classes: FleetClass[] }) {
   const t = useTranslations('site.fleet');
+  const photoNote = useTranslations('site.hero')('photo');
   const reduced = useReducedMotion();
   const [active, setActive] = useState(0);
   const onActive = useCallback((i: number) => setActive(i), []);
@@ -98,7 +99,7 @@ export function FleetShowcase({ classes }: { classes: FleetClass[] }) {
               <AnimatePresence initial={false}>
                 <motion.div key={current.code} className="absolute inset-0" initial={reduced ? { opacity: 0 } : { clipPath: 'inset(100% 0 0 0)' }} animate={reduced ? { opacity: 1 } : { clipPath: 'inset(0% 0 0 0)' }} exit={{ opacity: 1, transition: { duration: 0.9 } }} transition={{ duration: 0.9, ease: [0.76, 0, 0.24, 1] }}>
                   <motion.div className="size-full" initial={reduced ? false : { scale: 1.15 }} animate={{ scale: 1 }} transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}>
-                    <Frame src={current.photo} alt={current.name} label={current.name} sizes="(min-width: 1024px) 65vw, 100vw" className="size-full" />
+                    <Frame src={current.photo} alt={current.name} label={current.name} sizes="(min-width: 1024px) 65vw, 100vw" className="size-full" note={photoNote} />
                   </motion.div>
                 </motion.div>
               </AnimatePresence>
@@ -109,7 +110,7 @@ export function FleetShowcase({ classes }: { classes: FleetClass[] }) {
       <ul className="space-y-16 lg:hidden">
         {classes.map((item) => (
           <li key={item.code}>
-            <Frame src={item.photo} alt={item.name} label={item.name} className="aspect-[4/3]" />
+            <Frame src={item.photo} alt={item.name} label={item.name} className="aspect-[4/3]" note={photoNote} />
             <h3 className="h2 mt-5">{item.name}</h3>
             <Specs item={item} />
           </li>

@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, useScroll, useTransform } from 'motion/react';
+import { motion, useInView, useScroll, useTransform } from 'motion/react';
 import { useReducedMotion } from '@/components/motion/use-reduced-motion';
 import { useRef, type ReactNode } from 'react';
 
@@ -19,19 +19,26 @@ export function Parallax({ children, amount = 10, className = '' }: { children: 
   );
 }
 
-/** Uncovers its content with a mask that opens upwards. */
+/**
+ * Uncovers its content with a mask that opens upwards. The unmasked wrapper is
+ * what gets observed: a fully clipped element never counts as being in view.
+ */
 export function MaskReveal({ children, className = '', delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
+  const inView = useInView(ref, { once: true, amount: 0.15 });
   return (
-    <motion.div
-      className={className}
-      data-reveal
-      initial={{ clipPath: 'inset(100% 0% 0% 0%)' }}
-      whileInView={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={reduced ? { duration: 0 } : { duration: 1.2, delay, ease: [0.76, 0, 0.24, 1] }}
-    >
-      {children}
-    </motion.div>
+    <div ref={ref} className={className}>
+      <motion.div
+        className="size-full"
+        data-reveal
+        data-mask
+        initial={{ clipPath: 'inset(100% 0% 0% 0%)' }}
+        animate={{ clipPath: inView ? 'inset(0% 0% 0% 0%)' : 'inset(100% 0% 0% 0%)' }}
+        transition={reduced ? { duration: 0 } : { duration: 1.2, delay, ease: [0.76, 0, 0.24, 1] }}
+      >
+        {children}
+      </motion.div>
+    </div>
   );
 }

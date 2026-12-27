@@ -8,7 +8,7 @@ ohne Test gegen den echten Dienst · ⛔ nicht umgesetzt · 📎 benötigt Zulie
 | Was | Folge, solange es fehlt |
 |---|---|
 | GO-SHUTTLE-Logo | Übergangsmarke in Website, App-Icons, E-Mails, PDF |
-| Fahrzeugfotos und Hero-Video (mit Rechten) | ruhige Textfelder an den Bildplätzen |
+| Eigene Fahrzeugfotos und Hero-Video | derzeit lizenzfreie Symbolfotos ([Nachweise](../public/media/CREDITS.md)), keine Bilder der eigenen Flotte; kein Video |
 | Firmendaten, Genehmigung, Versicherung | `[PLATZHALTER]`, Rechnungen tragen „ENTWURF“ |
 | Stripe-Schlüssel | keine Online-Zahlung; nichts wird als bezahlt markiert |
 | Mapbox- oder Google-Schlüssel | in Produktion jede Buchung als Angebotsanfrage |
@@ -19,10 +19,10 @@ ohne Test gegen den echten Dienst · ⛔ nicht umgesetzt · 📎 benötigt Zulie
 
 | # | Bereich | Stand | Einschränkungen |
 |---|---|---|---|
-| 1 | Corporate Design | 🟡 📎 | Farben und Typografie stehen; Logo und Fotos fehlen |
+| 1 | Corporate Design | 🟡 📎 | Farben und Typografie stehen; Logo fehlt, Fotos sind Symbolfotos |
 | 2 | Animationen | 🟡 | Motion, GSAP ScrollTrigger, Lenis; reduzierte Bewegung berücksichtigt. Video-Hero vorbereitet, kein Video |
-| 3 | Startseite | ✅ 📎 | Fotos |
-| 4 | 13 Leistungsseiten | ✅ 📎 | Fotos |
+| 3 | Startseite | ✅ 📎 | Symbolfotos |
+| 4 | 13 Leistungsseiten | ✅ 📎 | Teils geteilte Symbolfotos |
 | 5 | Buchungssystem | ✅ / 🟡 | Mapbox/Google (inkl. Verkehrsdaten) implementiert, **nie gegen die echten APIs getestet**. Getestet mit dem Entwicklungs-Schätzmodus. Einsatzgebiete sind Kreise, keine Polygone |
 | 6 | Pricing Engine | ✅ | Gebuchte Zusatzwartezeit wird berechnet; **vom Fahrer erfasste Wartezeit wird gespeichert, aber nicht automatisch nachberechnet**; freie Wartezeit wirkt nicht rechnerisch. Parkkosten als Pauschale je Flughafen |
 | 5 | Stripe | 🟡 | Webhook-Signatur und -Verarbeitung getestet; Checkout, Erstattung, Kundenportal nur mit Test-Doubles. Vor Start im Stripe-Testmodus prüfen |
@@ -48,9 +48,10 @@ ohne Test gegen den echten Dienst · ⛔ nicht umgesetzt · 📎 benötigt Zulie
 - **53 Unit- und Integrationstests** (`npm test`): Preisberechnung, Feiertage, Buchung, Webhooks,
   Stornierung, Rechnungen, Freigaben, Kreditlimit, Mandantentrennung, Konflikte, gleichzeitige
   Zuweisung, Prüfregeln, Statusfolge, Tracking-Berechtigungen, Dokumente, Outbox, CSV.
-- **28 Browsertests** (`npm run test:e2e`): komplette Fahrt (Gastbuchung → 2FA-Anmeldung → Zuweisung →
+- **31 Browsertests** (`npm run test:e2e`): komplette Fahrt (Gastbuchung → 2FA-Anmeldung → Zuweisung →
   Fahrer mit Standort und Unterschrift → Kunden-Tracking), Firmenfreigabe und Partner-API,
-  Zugriffsschutz, CSRF, Rate Limit, axe-Prüfung von 15 öffentlichen Seiten, Mobilansicht.
+  Zugriffsschutz, CSRF, Rate Limit, axe-Prüfung von 15 öffentlichen Seiten, Mobilansicht,
+  Aufdecken der maskierten Fotos.
 - Nicht automatisiert geprüft: Barrierefreiheit der Portale, Leitstelle und Fahrer-App;
   Screenreader; Safari/Firefox.
 
@@ -65,5 +66,5 @@ ohne Test gegen den echten Dienst · ⛔ nicht umgesetzt · 📎 benötigt Zulie
 | 5 Portale | Konto, Firma, Partner-API | Browsertests |
 | 6 Leitstelle | Dashboard bis Audit-Log | Integrations- und Browsertests |
 | 7–8 Fahrer, Tracking | PWA, Tracking, Worker | Browsertest der kompletten Fahrt |
-| 9 Sicherheit, Tests | 81 Tests; dabei 5 Fehler gefunden und behoben | siehe oben |
+| 9 Sicherheit, Tests | 84 Tests; dabei 5 Fehler gefunden und behoben | siehe oben |
 | 10 Deployment | Docker Compose, Backup, Doku | Image gebaut, Stack gestartet, Backup wiederhergestellt |

@@ -167,6 +167,7 @@ const site: typeof de = {
     provider: 'Provider information',
     licensing: 'Licensing & insurance',
     rights: 'All rights reserved.',
+    photos: 'Vehicle and people photographs are illustrative.',
     driverLogin: 'Driver sign-in',
   },
   cookies: {

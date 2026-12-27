@@ -20,6 +20,7 @@ export default async function FleetPage({ params }: { params: Promise<{ locale: 
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('site.fleet');
+  const photoNote = (await getTranslations('site.hero'))('photo');
   const classes = await fleetForLocale(locale);
   return (
     <>
@@ -30,7 +31,7 @@ export default async function FleetPage({ params }: { params: Promise<{ locale: 
           {classes.map((c) => (
             <article key={c.code}>
               <MaskReveal>
-                <Frame src={c.photo} alt={c.name} label={c.name} sizes="(min-width: 1440px) 1330px, 100vw" className="aspect-[4/3] md:aspect-[21/9]" />
+                <Frame src={c.photo} alt={c.name} label={c.name} sizes="(min-width: 1440px) 1330px, 100vw" className="aspect-[4/3] md:aspect-[21/9]" note={photoNote} />
               </MaskReveal>
               <Reveal className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.2fr] lg:gap-24">
                 <div>

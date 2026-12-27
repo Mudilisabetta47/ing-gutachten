@@ -165,6 +165,7 @@ export default {
     provider: 'Anbieterinformationen',
     licensing: 'Genehmigung & Versicherung',
     rights: 'Alle Rechte vorbehalten.',
+    photos: 'Fahrzeug- und Personenfotos sind Symbolfotos.',
     driverLogin: 'Fahrer-Login',
   },
   cookies: {

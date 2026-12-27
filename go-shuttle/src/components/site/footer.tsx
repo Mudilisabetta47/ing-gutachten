@@ -81,6 +81,7 @@ export async function Footer() {
         </div>
         <div className="mt-20 flex flex-wrap justify-between gap-4 text-sm text-white/45">
           <p>{t('claim')}</p>
+          <p>{t('photos')}</p>
           <p>
             © {new Date().getFullYear()} GO-SHUTTLE. {t('rights')}
           </p>
