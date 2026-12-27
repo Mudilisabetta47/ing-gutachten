@@ -111,6 +111,11 @@ const common: typeof de = {
     in_use: 'The entry is still in use and cannot be deleted.',
     duplicate: 'An entry with this value already exists.',
     invalid_signature: 'Invalid signature.',
+    odometer_required: 'Please enter the odometer reading.',
+    odometer_invalid: 'The reading is lower than the start value.',
+    tracking_inactive: 'Location data is only recorded during active rides.',
+    last_owner: 'You cannot downgrade or deactivate your own owner account.',
+    invalid_period: 'The end must be after the start.',
     location_denied: 'Location access was denied. Please allow it in your browser settings.',
   },
   bookingStatus: {

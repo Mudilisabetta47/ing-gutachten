@@ -109,6 +109,11 @@ export default {
     in_use: 'Der Eintrag wird noch verwendet und kann nicht gelöscht werden.',
     duplicate: 'Ein Eintrag mit diesem Wert existiert bereits.',
     invalid_signature: 'Ungültige Signatur.',
+    odometer_required: 'Bitte geben Sie den Kilometerstand an.',
+    odometer_invalid: 'Der Kilometerstand liegt unter dem Startwert.',
+    tracking_inactive: 'Standortdaten werden nur während aktiver Fahrten erfasst.',
+    last_owner: 'Das eigene Inhaberkonto kann nicht herabgestuft oder deaktiviert werden.',
+    invalid_period: 'Das Ende muss nach dem Beginn liegen.',
     location_denied: 'Standortzugriff wurde abgelehnt. Bitte erlauben Sie ihn in den Browsereinstellungen.',
   },
   bookingStatus: {
