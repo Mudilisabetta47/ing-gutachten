@@ -1,0 +1,29 @@
+# Active once go-shuttle/ is the root of its own repository (GitHub ignores nested .github folders).
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: goshuttle, POSTGRES_PASSWORD: goshuttle, POSTGRES_DB: goshuttle_test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U goshuttle" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+    env:
+      PGPASSWORD: goshuttle
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: psql -h localhost -U goshuttle -d goshuttle_test -c 'create database goshuttle_e2e'
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

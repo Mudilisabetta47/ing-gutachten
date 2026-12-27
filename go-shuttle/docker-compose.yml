@@ -1,0 +1,90 @@
+# Single-host deployment: TLS proxy, web, worker, database, queue and backups.
+services:
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      DOMAIN: ${DOMAIN:-go-shuttle.de}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web]
+
+  migrate:
+    build: .
+    image: go-shuttle:latest
+    env_file: .env
+    environment: &internal
+      DATABASE_URL: postgres://goshuttle:${POSTGRES_PASSWORD}@db:5432/goshuttle
+      REDIS_URL: redis://redis:6379
+    command: ['npx', 'tsx', 'scripts/migrate.ts']
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    image: go-shuttle:latest
+    restart: unless-stopped
+    env_file: .env
+    environment: *internal
+    volumes: ['appdata:/app/.data']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    image: go-shuttle:latest
+    restart: unless-stopped
+    env_file: .env
+    environment: *internal
+    command: ['npx', 'tsx', 'src/worker/index.ts']
+    healthcheck: { disable: true }
+    volumes: ['appdata:/app/.data']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: goshuttle
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: goshuttle
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U goshuttle']
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes: ['redisdata:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 20
+
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://goshuttle:${POSTGRES_PASSWORD}@db:5432/goshuttle
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?set BACKUP_PASSPHRASE in .env}
+      BACKUP_DIR: /backups
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./backups:/backups
+    entrypoint: ['bash', '-c', 'while true; do /scripts/backup.sh || echo "backup failed" >&2; sleep 86400; done']
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  appdata:
+  caddy_data:
+  caddy_config:

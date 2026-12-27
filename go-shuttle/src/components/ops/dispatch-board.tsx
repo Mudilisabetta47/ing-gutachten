@@ -11,6 +11,7 @@ import { Feedback } from '../app/feedback';
 import { PageTitle } from '../app/ui';
 import { statusTone } from '@/shared/status-tone';
 import { useErrorMessage } from '../ui/use-error';
+import { RouteMap } from '../map/route-map';
 import { Drawer } from './drawer';
 
 export type BoardRide = {
@@ -289,7 +290,7 @@ export function DispatchBoard(props: Props) {
 }
 
 type Suggestion = { driverId: string; vehicleId: string; driver: string; vehicle: string; deadheadKm: number; warnings: Finding[] };
-type History = { events: { id: string; type: string; toStatus: string | null; createdAt: string; note: string | null }[] };
+type History = { events: { id: string; type: string; toStatus: string | null; createdAt: string; note: string | null }[]; track: { lat: number; lng: number }[] };
 
 function AssignPanel({ ride, driverId: initialDriver, vehicleId: initialVehicle, drivers, vehicles, onDone }: { ride: BoardRide; driverId: string | null; vehicleId: string | null; drivers: BoardDriver[]; vehicles: BoardVehicle[]; onDone: () => void }) {
   const t = useTranslations('ops.dispatch');
@@ -302,6 +303,7 @@ function AssignPanel({ ride, driverId: initialDriver, vehicleId: initialVehicle,
   const [acknowledge, setAcknowledge] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [history, setHistory] = useState<History['events']>([]);
+  const [track, setTrack] = useState<History['track']>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const locked = !assignable(ride.status);
@@ -321,7 +323,10 @@ function AssignPanel({ ride, driverId: initialDriver, vehicleId: initialVehicle,
   }, [ride.id, driverId, vehicleId, locked, message]);
 
   useEffect(() => {
-    api<History>(`/api/ops/rides/${ride.id}?view=history`).then((r) => setHistory(r.events), () => {});
+    api<History>(`/api/ops/rides/${ride.id}?view=history`).then((r) => {
+      setHistory(r.events);
+      setTrack(r.track);
+    }, () => {});
   }, [ride.id]);
 
   const assign = async (driver: string | null, vehicle: string | null) => {
@@ -460,6 +465,18 @@ function AssignPanel({ ride, driverId: initialDriver, vehicleId: initialVehicle,
       {history.length > 0 && (
         <div>
           <h3 className="label">{t('history')}</h3>
+          {track.length > 1 && (
+            <RouteMap
+              className="mb-3 aspect-[16/10] w-full"
+              styleUrl={null}
+              label={t('history')}
+              geometry={track.map((p) => [p.lng, p.lat])}
+              points={[
+                { ...track[0]!, kind: 'pickup' },
+                { ...track[track.length - 1]!, kind: 'vehicle' },
+              ]}
+            />
+          )}
           <ul className="space-y-1 text-sm">
             {history.map((h) => (
               <li key={h.id} className="flex gap-3">

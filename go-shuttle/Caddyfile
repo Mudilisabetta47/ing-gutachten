@@ -1,0 +1,13 @@
+# Automatic HTTPS. Caddy sets X-Forwarded-For itself and ignores client-supplied values,
+# which the application relies on for rate limiting and audit logs.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000 {
+		# Server-sent events must not be buffered.
+		flush_interval -1
+	}
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
