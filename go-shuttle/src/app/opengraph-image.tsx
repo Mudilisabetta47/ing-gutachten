@@ -7,16 +7,13 @@ export const alt = 'GO-SHUTTLE – Ihr Ziel. Unser Service.';
 export default function OpenGraphImage() {
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 72, background: 'linear-gradient(135deg,#101b30 60%,#1c3a8f)', color: 'white' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 34, letterSpacing: 4, fontWeight: 800 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 15, background: '#2454f4' }} />
-          GO-SHUTTLE
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', fontSize: 96, fontWeight: 800, lineHeight: 1.02, letterSpacing: -3 }}>
+      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 72, background: '#101b30', color: 'white' }}>
+        <div style={{ display: 'flex', fontSize: 36, fontWeight: 700 }}>GO-SHUTTLE</div>
+        <div style={{ display: 'flex', flexDirection: 'column', fontSize: 112, fontWeight: 600, lineHeight: 0.98, letterSpacing: -5 }}>
           <span>Ihr Ziel.</span>
-          <span style={{ color: '#8ea6f9' }}>Unser Service.</span>
+          <span>Unser Service.</span>
         </div>
-        <div style={{ fontSize: 30, color: '#c7d2ec' }}>Chauffeurfahrten · Flughafentransfers · Norddeutschland</div>
+        <div style={{ display: 'flex', borderTop: '1px solid rgba(255,255,255,0.3)', paddingTop: 24, fontSize: 28, color: '#c7d2ec' }}>Chauffeurfahrten · Flughafentransfers · Norddeutschland</div>
       </div>
     ),
     size,

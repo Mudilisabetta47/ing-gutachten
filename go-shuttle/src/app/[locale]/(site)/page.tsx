@@ -1,195 +1,179 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { Frame } from '@/components/media/frame';
+import { MaskReveal, Parallax } from '@/components/motion/parallax';
+import { Reveal, SplitHeading } from '@/components/motion/reveal';
 import { ContactForm } from '@/components/site/contact-form';
+import { Coverage } from '@/components/site/coverage';
 import { FaqList } from '@/components/site/faq-list';
 import { FleetShowcase } from '@/components/site/fleet-showcase';
-import { GermanyMap } from '@/components/site/germany-map';
 import { Hero } from '@/components/site/home/hero';
-import { ProcessStory } from '@/components/site/home/process';
+import { Process } from '@/components/site/home/process';
 import { ScrollStatement } from '@/components/site/home/statement';
-import { SectionHeading } from '@/components/site/section-heading';
-import { ServiceCard } from '@/components/site/service-card';
-import { Reveal } from '@/components/motion/reveal';
 import { JsonLd } from '@/components/site/json-ld';
-import { Icon, type IconName } from '@/components/ui/icon';
+import { SectionHeading } from '@/components/site/section-heading';
+import { ServiceIndex } from '@/components/site/service-index';
+import { Icon } from '@/components/ui/icon';
 import { faqs } from '@/content/faq';
-import { services } from '@/content/services';
-import { pick } from '@/i18n/config';
+import { airportPages } from '@/content/locations';
 import { Link } from '@/i18n/navigation';
 import { fleetForLocale } from '@/server/content/fleet';
 import { media } from '@/server/content/media';
 import { getProviderSettings, isPlaceholder } from '@/server/content/queries';
-import { organizationSchema, faqSchema } from '@/server/content/seo';
+import { faqSchema, organizationSchema } from '@/server/content/seo';
+import { serviceRows } from '@/server/content/service-rows';
 
 export default async function HomePage({ params }: { params: Promise<{ locale: 'de' | 'en' }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('site');
   const [classes, provider] = await Promise.all([fleetForLocale(locale), getProviderSettings()]);
-  const faq = faqs.slice(0, 6).map((f) => [pick(f.q, locale), pick(f.a, locale)] as [string, string]);
-  const businessFeatures: { key: 'booking' | 'approval' | 'cost' | 'billing' | 'limits' | 'api'; icon: IconName }[] = [
-    { key: 'booking', icon: 'users' },
-    { key: 'approval', icon: 'check' },
-    { key: 'cost', icon: 'grid' },
-    { key: 'billing', icon: 'invoice' },
-    { key: 'limits', icon: 'sliders' },
-    { key: 'api', icon: 'key' },
-  ];
+  const faq = faqs.slice(0, 6).map((f) => [f.q[locale], f.a[locale]] as [string, string]);
+  const features = ['booking', 'approval', 'cost', 'billing', 'limits', 'api'] as const;
 
   return (
     <>
       <JsonLd data={organizationSchema(provider, locale)} />
       <JsonLd data={faqSchema(faq)} />
-      <Hero videoUrl={media('hero.mp4')} posterUrl={media('hero-poster.jpg')} />
+      <Hero videoUrl={media('hero.mp4')} imageUrl={media('hero.jpg')} />
 
-      {/* Everything below slides over the sticky hero. */}
-      <div className="relative z-10">
-        <section className="section -mt-6 rounded-t-[2rem] bg-white">
-          <div className="wrap">
-            <ScrollStatement text={t('intro.statement')} />
-            <ul className="mt-16 grid gap-8 md:grid-cols-3">
-              {(['price', 'tracking', 'guest'] as const).map((key, i) => (
-                <Reveal as="li" key={key} delay={i * 0.1} className="border-t-2 border-navy-900 pt-5">
-                  <h3 className="h3">{t(`intro.points.${key}`)}</h3>
-                  <p className="mt-2 leading-relaxed text-muted">{t(`intro.points.${key}Text`)}</p>
-                </Reveal>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section className="bg-mist py-20 md:py-28" id="fleet">
-          <div className="wrap">
-            <SectionHeading eyebrow={t('fleet.eyebrow')} title={t('fleet.title')} text={t('fleet.text')} />
-          </div>
-          <div className="mt-10">
-            <FleetShowcase classes={classes} />
-          </div>
-        </section>
-
-        <section className="section bg-white">
-          <div className="wrap">
-            <div className="flex flex-wrap items-end justify-between gap-6">
-              <SectionHeading eyebrow={t('services.eyebrow')} title={t('services.title')} text={t('services.text')} />
-              <Link href="/services" className="link-arrow">
-                {t('services.all')} <Icon name="arrow" />
-              </Link>
-            </div>
-            <div className="mt-12 grid gap-4 md:grid-cols-3">
-              {services.slice(0, 7).map((s, i) => (
-                <Reveal key={s.key} delay={(i % 3) * 0.08} className={i === 0 ? 'md:col-span-2' : ''}>
-                  <ServiceCard service={s} locale={locale} large={i === 0} />
-                </Reveal>
-              ))}
-              <Reveal delay={0.16} className="flex">
-                <ul className="flex w-full flex-col justify-center rounded-lg bg-mist p-6">
-                  {services.slice(7).map((s) => (
-                    <li key={s.key} className="border-b border-line last:border-0">
-                      <Link href={{ pathname: '/services/[slug]', params: { slug: s.slug[locale] } }} className="group flex items-center justify-between gap-3 py-2.5 text-sm font-bold">
-                        {pick(s.title, locale)}
-                        <Icon name="arrow" size={16} className="text-royal-500 transition-transform duration-500 group-hover:translate-x-1" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+      <section className="section">
+        <div className="wrap">
+          <ScrollStatement text={t('intro.statement')} />
+          <dl className="mt-20 border-t border-navy-900 lg:ml-[33%]">
+            {(['price', 'tracking', 'guest'] as const).map((key, i) => (
+              <Reveal key={key} delay={i * 0.06} className="grid gap-2 border-b border-line py-6 md:grid-cols-[1fr_1.4fr] md:gap-10">
+                <dt className="h3">{t(`intro.points.${key}`)}</dt>
+                <dd className="leading-relaxed text-muted">{t(`intro.points.${key}Text`)}</dd>
               </Reveal>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section id="fleet" className="pb-24 md:pb-40">
+        <div className="wrap">
+          <SectionHeading title={t('fleet.title')} text={t('fleet.text')} />
+        </div>
+        <div className="mt-12 lg:mt-0">
+          <FleetShowcase classes={classes} />
+        </div>
+      </section>
+
+      <section className="section bg-mist">
+        <div className="wrap">
+          <SectionHeading title={t('services.title')} text={t('services.text')} />
+          <div className="mt-14">
+            <ServiceIndex items={serviceRows(locale)} />
+          </div>
+        </div>
+      </section>
+
+      <section className="on-dark relative bg-navy-950 text-white">
+        <Parallax amount={14} className="h-[88svh] min-h-[520px]">
+          <Frame src={media('band.jpg', 'airport.jpg')} alt={t('band.alt')} label="Airport" className="size-full" />
+        </Parallax>
+        <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_top,rgb(10_17_32/0.85),rgb(10_17_32/0.1)_60%)]" />
+        <div className="absolute inset-x-0 bottom-0">
+          <div className="wrap grid gap-8 pb-10 md:pb-16 lg:grid-cols-[1.4fr_1fr] lg:items-end">
+            <SplitHeading text={t('band.title')} className="h1 max-w-4xl" />
+            <div className="lg:justify-self-end">
+              <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/75">
+                {airportPages.slice(0, 4).map((a) => (
+                  <li key={a.iata}>
+                    <Link href={{ pathname: '/airport-transfers/[code]', params: { code: a.slug[locale] } }} className="underline-offset-4 hover:underline">
+                      {a.name[locale]}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/airport-transfers" className="link-arrow mt-5">
+                {t('band.cta')} <Icon name="arrow" size={18} />
+              </Link>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="on-dark section overflow-hidden rounded-t-[2rem] bg-navy-900 text-white">
-          <div className="wrap">
-            <SectionHeading eyebrow={t('area.eyebrow')} title={t('area.title')} text={t('area.text')} />
-            <div className="mt-12">
-              <GermanyMap />
-            </div>
+      <section className="section">
+        <div className="wrap">
+          <SectionHeading title={t('area.title')} text={t('area.text')} />
+          <div className="mt-16">
+            <Coverage />
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="on-dark section bg-navy-950 text-white">
-          <div className="wrap">
-            <SectionHeading eyebrow={t('process.eyebrow')} title={t('process.title')} />
-            <div className="mt-10">
-              <ProcessStory />
-            </div>
+      <section className="on-dark section bg-navy-900 text-white">
+        <div className="wrap">
+          <SplitHeading text={t('process.title')} className="h2 mb-16 max-w-2xl" />
+          <Process />
+        </div>
+      </section>
+
+      <section className="grid lg:grid-cols-2">
+        <MaskReveal className="min-h-[60svh] lg:min-h-full">
+          <Frame src={media('business.jpg', 'interior.jpg')} alt={t('business.title')} label="Business" sizes="(min-width: 1024px) 50vw, 100vw" className="size-full min-h-[60svh]" />
+        </MaskReveal>
+        <div className="section px-5 md:px-10 lg:px-16">
+          <SplitHeading text={t('business.title')} className="h2" />
+          <p className="lead mt-6 max-w-xl">{t('business.text')}</p>
+          <dl className="mt-10 border-t border-navy-900">
+            {features.map((key) => (
+              <div key={key} className="grid gap-1 border-b border-line py-4 sm:grid-cols-[13rem_1fr] sm:gap-6">
+                <dt className="font-medium">{t(`business.features.${key}.title`)}</dt>
+                <dd className="text-muted">{t(`business.features.${key}.text`)}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-10 flex flex-wrap items-center gap-8">
+            <Link href="/auth/register-business" className="btn btn-primary">
+              {t('business.cta')}
+            </Link>
+            <Link href="/business-travel" className="link-arrow">
+              {t('business.learn')} <Icon name="arrow" size={18} />
+            </Link>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="section -mt-1 rounded-b-[2rem] bg-royal-500 text-white">
-          <div className="wrap on-dark">
-            <p className="text-[0.72rem] font-extrabold uppercase tracking-[0.2em] text-white/70">{t('business.eyebrow')}</p>
-            <h2 className="h2 mt-3 max-w-2xl">{t('business.title')}</h2>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-white/80">{t('business.text')}</p>
-            <ul className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {businessFeatures.map(({ key, icon }, i) => (
-                <Reveal as="li" key={key} delay={(i % 3) * 0.08} className="rounded-lg border border-white/20 bg-white/[0.07] p-6">
-                  <Icon name={icon} size={24} />
-                  <h3 className="mt-4 text-lg font-bold">{t(`business.features.${key}.title`)}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-white/75">{t(`business.features.${key}.text`)}</p>
-                </Reveal>
-              ))}
+      <section className="section bg-mist">
+        <div className="wrap grid gap-12 lg:grid-cols-[1fr_1.5fr] lg:gap-24">
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            <SplitHeading text={t('faq.title')} className="h2" />
+            <p className="lead mt-5">{t('faq.text')}</p>
+            <Link href="/faq" className="link-arrow mt-8">
+              FAQ <Icon name="arrow" size={18} />
+            </Link>
+          </div>
+          <FaqList items={faq} />
+        </div>
+      </section>
+
+      <section className="section" id="contact">
+        <div className="wrap grid gap-12 lg:grid-cols-[1fr_1.5fr] lg:gap-24">
+          <div>
+            <SplitHeading text={t('contact.title')} className="h2" />
+            <p className="lead mt-5">{t('contact.text')}</p>
+            <ul className="mt-8 space-y-2 text-2xl font-medium tracking-tight">
+              {!isPlaceholder(provider.phone) && (
+                <li>
+                  <a href={`tel:${provider.phone.replace(/\s/g, '')}`} className="underline-offset-4 hover:underline">
+                    {provider.phone}
+                  </a>
+                </li>
+              )}
+              {!isPlaceholder(provider.email) && (
+                <li>
+                  <a href={`mailto:${provider.email}`} className="underline-offset-4 hover:underline">
+                    {provider.email}
+                  </a>
+                </li>
+              )}
             </ul>
-            <div className="mt-10 flex flex-wrap gap-3">
-              <Link href="/auth/register-business" className="btn btn-light">
-                {t('business.cta')}
-              </Link>
-              <Link href="/business-travel" className="btn btn-ghost-light">
-                {t('business.learn')}
-              </Link>
-            </div>
           </div>
-        </section>
-
-        <section className="section bg-white">
-          <div className="wrap grid gap-12 lg:grid-cols-[1fr_1.4fr]">
-            <div className="lg:sticky lg:top-28 lg:self-start">
-              <SectionHeading eyebrow={t('faq.eyebrow')} title={t('faq.title')} text={t('faq.text')} />
-              <Link href="/contact" className="link-arrow mt-6">
-                {t('faq.more')} <Icon name="arrow" />
-              </Link>
-            </div>
-            <FaqList items={faq} />
-          </div>
-        </section>
-
-        <section className="section bg-mist" id="contact">
-          <div className="wrap grid gap-12 lg:grid-cols-[1fr_1.2fr]">
-            <div>
-              <SectionHeading eyebrow={t('contact.eyebrow')} title={t('contact.title')} text={t('contact.text')} />
-              <dl className="mt-8 space-y-3 text-sm">
-                {!isPlaceholder(provider.phone) && (
-                  <div className="flex items-center gap-3">
-                    <dt>
-                      <Icon name="phone" className="text-royal-500" />
-                      <span className="sr-only">{t('contact.phone')}</span>
-                    </dt>
-                    <dd>
-                      <a className="font-bold" href={`tel:${provider.phone.replace(/\s/g, '')}`}>
-                        {provider.phone}
-                      </a>
-                    </dd>
-                  </div>
-                )}
-                {!isPlaceholder(provider.email) && (
-                  <div className="flex items-center gap-3">
-                    <dt>
-                      <Icon name="mail" className="text-royal-500" />
-                      <span className="sr-only">{t('contact.email')}</span>
-                    </dt>
-                    <dd>
-                      <a className="font-bold" href={`mailto:${provider.email}`}>
-                        {provider.email}
-                      </a>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            </div>
-            <div className="card">
-              <ContactForm />
-            </div>
-          </div>
-        </section>
-      </div>
+          <ContactForm />
+        </div>
+      </section>
     </>
   );
 }

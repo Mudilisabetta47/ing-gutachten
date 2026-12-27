@@ -23,12 +23,11 @@ const site: typeof de = {
     language: 'Language',
   },
   hero: {
-    eyebrow: 'Chauffeur and transfer service from Northern Germany',
     line1: 'Your destination.',
     line2: 'Our service.',
     sub: 'Professional chauffeur rides, airport transfers and tailored mobility solutions.',
-    scroll: 'Explore',
-    illustration: 'Stylised image of a dark saloon in studio light',
+    photo: 'Illustrative photo',
+    alt: 'Black saloon with chauffeur',
   },
   quick: {
     title: 'Your journey',
@@ -41,6 +40,11 @@ const site: typeof de = {
     hourly: 'By the hour',
     oneWay: 'Transfer',
     duration: 'Duration (hours)',
+  },
+  band: {
+    title: 'Met at the terminal. Expected by name.',
+    cta: 'Plan an airport transfer',
+    alt: 'Arriving at the airport',
   },
   intro: {
     statement:
@@ -60,6 +64,7 @@ const site: typeof de = {
     text: 'Binding capacities per class. The models listed are examples of the category, not a promise of a specific vehicle.',
     passengers: 'up to {count} passengers',
     luggage: 'up to {count} pieces of luggage',
+    capacity: 'Capacity',
     examples: 'Examples',
     orSimilar: 'or similar',
     choose: 'Book this class',

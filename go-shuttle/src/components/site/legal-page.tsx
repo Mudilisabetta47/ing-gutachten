@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { setRequestLocale } from 'next-intl/server';
 import { getContentPage, getProviderSettings } from '@/server/content/queries';
 import { pageMetadata } from '@/server/content/seo';
 import { legalDefaults, type LegalSlug } from '@/server/content/legal';
@@ -22,11 +22,10 @@ export function legalPage(slug: LegalSlug, path: Pathname & ('/imprint' | '/priv
   async function Page({ params }: { params: Promise<{ locale: 'de' | 'en' }> }) {
     const { locale } = await params;
     setRequestLocale(locale);
-    const t = await getTranslations('site.footer');
     const page = await load(slug, locale);
     return (
       <>
-        <PageHero eyebrow={t('legal')} title={page.title} />
+        <PageHero title={page.title} compact />
         <article className="section">
           <div className="wrap max-w-3xl">
             <Markdown source={page.body} />

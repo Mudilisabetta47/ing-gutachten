@@ -8,7 +8,7 @@ import { PageHero } from '@/components/site/page-hero';
 import { Icon } from '@/components/ui/icon';
 import { airportBySlug, airportPages, cities } from '@/content/locations';
 import { Link } from '@/i18n/navigation';
-import { media } from '@/server/content/media';
+import { airportPhoto } from '@/server/content/media';
 import { absoluteUrl, breadcrumbSchema, pageMetadata, serviceSchema } from '@/server/content/seo';
 
 type Params = { locale: 'de' | 'en'; code: string };
@@ -30,12 +30,17 @@ export default async function AirportPage({ params }: { params: Promise<Params> 
   const url = absoluteUrl({ pathname: '/airport-transfers/[code]', params: { code } }, locale);
   const point = { address: `${airport.name.de} (${airport.iata})`, lat: airport.lat, lng: airport.lng };
   const city = cities.find((c) => c.key === airport.city);
+  const rows: [string, string][] = [
+    [t('meeting'), airport.meeting[locale]],
+    [airport.iata, t('flightInfo')],
+    [t('destinations'), airport.destinations.join(', ')],
+  ];
 
   return (
     <>
       <JsonLd data={serviceSchema(`${airport.name[locale]} (${airport.iata})`, airport.intro[locale], url, airport.name[locale])} />
       <JsonLd data={breadcrumbSchema([{ name: t('all'), url: absoluteUrl('/airport-transfers', locale) }, { name: airport.iata, url }])} />
-      <PageHero eyebrow={`${t('eyebrow')} · ${airport.iata}`} title={airport.name[locale]} lead={airport.intro[locale]} silhouette="sedan" motif="runway" image={media(`airports/${airport.iata.toLowerCase()}.jpg`)}>
+      <PageHero title={airport.name[locale]} lead={airport.intro[locale]} image={airportPhoto(airport.iata)}>
         <BookButton draft={{ dropoff: point }}>
           {t('book', { code: airport.iata })} <Icon name="arrow" size={18} />
         </BookButton>
@@ -44,36 +49,23 @@ export default async function AirportPage({ params }: { params: Promise<Params> 
         </BookButton>
       </PageHero>
       <section className="section">
-        <div className="wrap grid gap-6 md:grid-cols-3">
-          <Reveal className="card">
-            <Icon name="sign" size={26} className="text-royal-500" />
-            <h2 className="h3 mt-6">{t('meeting')}</h2>
-            <p className="mt-2 leading-relaxed text-muted">{airport.meeting[locale]}</p>
-          </Reveal>
-          <Reveal className="card" delay={0.08}>
-            <Icon name="plane" size={26} className="text-royal-500" />
-            <h2 className="h3 mt-6">{airport.iata}</h2>
-            <p className="mt-2 leading-relaxed text-muted">{t('flightInfo')}</p>
-          </Reveal>
-          <Reveal className="card" delay={0.16}>
-            <Icon name="map" size={26} className="text-royal-500" />
-            <h2 className="h3 mt-6">{t('destinations')}</h2>
-            <ul className="mt-2 space-y-1 text-muted">
-              {airport.destinations.map((d) => (
-                <li key={d}>{d}</li>
-              ))}
-            </ul>
-          </Reveal>
-        </div>
-        <nav aria-label={t('all')} className="wrap mt-12 flex flex-wrap gap-2">
+        <dl className="wrap">
+          {rows.map(([term, text]) => (
+            <Reveal key={term} className="grid gap-3 border-b border-line py-8 first:border-t first:border-t-navy-900 md:grid-cols-[1fr_1.6fr] md:gap-16">
+              <dt className="h3">{term}</dt>
+              <dd className="max-w-2xl text-lg leading-relaxed text-muted">{text}</dd>
+            </Reveal>
+          ))}
+        </dl>
+        <nav aria-label={t('all')} className="wrap mt-14 flex flex-wrap gap-x-7 gap-y-3">
           {city && (
-            <Link href={{ pathname: '/locations/[city]', params: { city: city.slug[locale] } }} className="btn btn-dark btn-sm">
-              {city.headline[locale]}
+            <Link href={{ pathname: '/locations/[city]', params: { city: city.slug[locale] } }} className="link-arrow text-royal-500">
+              {city.headline[locale]} <Icon name="arrow" size={16} />
             </Link>
           )}
           {airportPages.filter((a) => a.iata !== airport.iata).map((a) => (
-            <Link key={a.iata} href={{ pathname: '/airport-transfers/[code]', params: { code: a.slug[locale] } }} className="btn btn-secondary btn-sm">
-              {a.iata}
+            <Link key={a.iata} href={{ pathname: '/airport-transfers/[code]', params: { code: a.slug[locale] } }} className="text-muted underline-offset-4 hover:text-navy-900 hover:underline">
+              {a.name[locale]}
             </Link>
           ))}
         </nav>

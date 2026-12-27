@@ -26,7 +26,7 @@ export function LanguageSwitcher({ light }: { light?: boolean }) {
   const router = useRouter();
 
   return (
-    <div role="group" aria-label={t('language')} className="inline-flex gap-1 text-[0.75rem] font-extrabold">
+    <div role="group" aria-label={t('language')} className="inline-flex gap-3 text-sm">
       {locales.map((l) => (
         <button
           key={l}
@@ -34,7 +34,7 @@ export function LanguageSwitcher({ light }: { light?: boolean }) {
           lang={l}
           aria-label={localeNames[l]}
           aria-pressed={l === locale}
-          className={`rounded-full px-2 py-1 uppercase transition-colors ${l === locale ? (light ? 'bg-white/15 text-white' : 'bg-mist text-navy-900') : light ? 'text-white/60 hover:text-white' : 'text-muted hover:text-navy-900'}`}
+          className={`uppercase transition-opacity ${light ? 'text-white' : 'text-navy-900'} ${l === locale ? 'underline underline-offset-4' : 'opacity-55 hover:opacity-100'}`}
           onClick={() => {
             const target = { pathname, params: translateParams(params, locale, l) };
             const search = window.location.search;

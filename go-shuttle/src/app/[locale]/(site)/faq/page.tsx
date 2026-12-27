@@ -21,9 +21,9 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: 'd
   return (
     <>
       <JsonLd data={faqSchema(items)} />
-      <PageHero eyebrow={t('eyebrow')} title={t('title')} lead={t('text')} />
+      <PageHero title={t('title')} lead={t('text')} />
       <section className="section">
-        <div className="wrap max-w-3xl">
+        <div className="wrap max-w-4xl">
           <FaqList items={items} />
           <p className="mt-10">
             <Link href="/contact" className="link-arrow">

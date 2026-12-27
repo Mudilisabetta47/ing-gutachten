@@ -15,7 +15,7 @@ export function ScrollStatement({ text }: { text: string }) {
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.85', 'end 0.45'] });
   const words = text.split(' ');
   return (
-    <p ref={ref} className="h2 max-w-4xl !font-semibold !leading-[1.22]">
+    <p ref={ref} className="h2 max-w-5xl !leading-[1.18]">
       <span className="sr-only">{text}</span>
       <span aria-hidden="true">
         {words.map((word, i) =>

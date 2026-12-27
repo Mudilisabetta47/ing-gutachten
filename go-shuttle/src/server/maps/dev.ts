@@ -43,6 +43,12 @@ export const devProvider: MapsProvider = {
   async retrieve(id) {
     return places.find((p) => p.placeId === id) ?? null;
   },
+  async resolve(point) {
+    const known = places.find((p) => p.placeId === point.placeId) ?? places.find((p) => fold(p.address) === fold(point.address));
+    if (known) return known;
+    // Free-form coordinates are accepted in development only.
+    return point.placeId ? null : point;
+  },
   async route(points) {
     let km = 0;
     for (let i = 1; i < points.length; i++) km += estimateRoadKm(points[i - 1]!, points[i]!);

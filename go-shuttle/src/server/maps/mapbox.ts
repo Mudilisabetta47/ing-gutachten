@@ -28,6 +28,10 @@ export function mapboxProvider(token: string): MapsProvider {
 
   return {
     name: 'mapbox',
+    async resolve(point, locale) {
+      const [feature] = await geocode({ q: point.address.slice(0, 256), language: locale, limit: '1' });
+      return feature ? toPoint(feature) : null;
+    },
     async suggest(query, locale) {
       const features = await geocode({ q: query, language: locale, autocomplete: 'true', country: 'de,nl,dk,at,ch,be,pl,fr,lu,cz', limit: '6', proximity: '8.8017,53.0793' });
       return features.map((f) => ({ id: f.properties.mapbox_id, label: f.properties.name, detail: f.properties.place_formatted ?? '', point: toPoint(f) }));

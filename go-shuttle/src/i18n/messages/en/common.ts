@@ -87,6 +87,7 @@ const common: typeof de = {
     email_taken: 'An account with this email address already exists.',
     weak_password: 'The password needs at least 10 characters with letters and digits.',
     invalid_token: 'The link is invalid or has expired.',
+    price_changed: 'The price has changed. Please calculate it again.',
     quote_expired: 'The quote has expired. Please calculate the price again.',
     lead_time: 'Online booking is not possible at such short notice. Please call us.',
     past_date: 'The pickup time is in the past.',
@@ -109,6 +110,7 @@ const common: typeof de = {
     file_type: 'This file type is not supported (PDF, JPG, PNG, WEBP).',
     in_use: 'The entry is still in use and cannot be deleted.',
     duplicate: 'An entry with this value already exists.',
+    invalid_signature: 'Invalid signature.',
     location_denied: 'Location access was denied. Please allow it in your browser settings.',
   },
   bookingStatus: {

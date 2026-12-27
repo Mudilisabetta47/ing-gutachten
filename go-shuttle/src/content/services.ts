@@ -1,4 +1,3 @@
-import type { Silhouette } from '@/components/brand/vehicle-art';
 import type { IconName } from '@/components/ui/icon';
 
 type L<T = string> = { de: T; en: T };
@@ -8,8 +7,6 @@ export type Service = {
   key: string;
   slug: L;
   icon: IconName;
-  silhouette: Silhouette;
-  motif: 'city' | 'runway' | 'office' | 'vip' | 'hotel' | 'expo' | 'event' | 'wedding' | 'highway' | 'hours' | 'commute' | 'stage' | 'custom';
   trip: 'one_way' | 'return' | 'hourly';
   /** Services that start with an enquiry rather than an instant price. */
   requestOnly?: boolean;
@@ -27,8 +24,6 @@ export const services: Service[] = [
     key: 'chauffeur',
     slug: { de: 'chauffeurservice', en: 'chauffeur-service' },
     icon: 'steering',
-    silhouette: 'limousine',
-    motif: 'city',
     trip: 'hourly',
     title: { de: 'Chauffeurservice', en: 'Chauffeur service' },
     teaser: {
@@ -71,8 +66,6 @@ export const services: Service[] = [
     key: 'airport',
     slug: { de: 'flughafentransfer', en: 'airport-transfer' },
     icon: 'plane',
-    silhouette: 'sedan',
-    motif: 'runway',
     trip: 'one_way',
     title: { de: 'Flughafentransfer', en: 'Airport transfer' },
     teaser: {
@@ -115,8 +108,6 @@ export const services: Service[] = [
     key: 'business',
     slug: { de: 'business-transfer', en: 'business-transfer' },
     icon: 'briefcase',
-    silhouette: 'sedan',
-    motif: 'office',
     trip: 'one_way',
     title: { de: 'Business-Transfer', en: 'Business transfer' },
     teaser: {
@@ -159,8 +150,6 @@ export const services: Service[] = [
     key: 'vip',
     slug: { de: 'vip-transfer', en: 'vip-transfer' },
     icon: 'star',
-    silhouette: 'limousine',
-    motif: 'vip',
     trip: 'one_way',
     title: { de: 'VIP-Transfer', en: 'VIP transfer' },
     teaser: {
@@ -203,8 +192,6 @@ export const services: Service[] = [
     key: 'hotel',
     slug: { de: 'hoteltransfer', en: 'hotel-transfer' },
     icon: 'hotel',
-    silhouette: 'van',
-    motif: 'hotel',
     trip: 'one_way',
     title: { de: 'Hoteltransfer', en: 'Hotel transfer' },
     teaser: {
@@ -247,8 +234,6 @@ export const services: Service[] = [
     key: 'trade-fair',
     slug: { de: 'messetransfer', en: 'trade-fair-transfer' },
     icon: 'expo',
-    silhouette: 'van',
-    motif: 'expo',
     trip: 'return',
     title: { de: 'Messetransfer', en: 'Trade fair transfer' },
     teaser: {
@@ -291,8 +276,6 @@ export const services: Service[] = [
     key: 'event-shuttle',
     slug: { de: 'event-shuttle', en: 'event-shuttle' },
     icon: 'shuttle',
-    silhouette: 'van',
-    motif: 'event',
     trip: 'one_way',
     requestOnly: true,
     title: { de: 'Event-Shuttle', en: 'Event shuttle' },
@@ -336,8 +319,6 @@ export const services: Service[] = [
     key: 'wedding',
     slug: { de: 'hochzeitsfahrten', en: 'wedding-rides' },
     icon: 'rings',
-    silhouette: 'limousine',
-    motif: 'wedding',
     trip: 'hourly',
     title: { de: 'Hochzeitsfahrten', en: 'Wedding rides' },
     teaser: {
@@ -380,8 +361,6 @@ export const services: Service[] = [
     key: 'long-distance',
     slug: { de: 'fernstreckentransfer', en: 'long-distance-transfer' },
     icon: 'road',
-    silhouette: 'sedan',
-    motif: 'highway',
     trip: 'one_way',
     title: { de: 'Fernstreckentransfer', en: 'Long-distance transfer' },
     teaser: {
@@ -424,8 +403,6 @@ export const services: Service[] = [
     key: 'hourly',
     slug: { de: 'stundenbuchung', en: 'hourly-booking' },
     icon: 'hourglass',
-    silhouette: 'limousine',
-    motif: 'hours',
     trip: 'hourly',
     title: { de: 'Stundenweise Fahrzeugbuchung', en: 'Book by the hour' },
     teaser: {
@@ -462,8 +439,6 @@ export const services: Service[] = [
     key: 'staff-shuttle',
     slug: { de: 'mitarbeitershuttle', en: 'staff-shuttle' },
     icon: 'users',
-    silhouette: 'van',
-    motif: 'commute',
     trip: 'one_way',
     requestOnly: true,
     title: { de: 'Mitarbeitershuttle', en: 'Staff shuttle' },
@@ -501,8 +476,6 @@ export const services: Service[] = [
     key: 'artists',
     slug: { de: 'kuenstler-personentransport', en: 'artist-transport' },
     icon: 'mic',
-    silhouette: 'vipvan',
-    motif: 'stage',
     trip: 'one_way',
     title: { de: 'Künstler- und Personentransport', en: 'Artist and crew transport' },
     teaser: {
@@ -539,8 +512,6 @@ export const services: Service[] = [
     key: 'custom',
     slug: { de: 'individuelle-mobilitaetsloesungen', en: 'tailored-mobility' },
     icon: 'sliders',
-    silhouette: 'van',
-    motif: 'custom',
     trip: 'one_way',
     requestOnly: true,
     title: { de: 'Individuelle Mobilitätslösungen', en: 'Tailored mobility solutions' },

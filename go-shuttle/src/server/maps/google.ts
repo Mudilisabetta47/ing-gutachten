@@ -38,6 +38,10 @@ export function googleProvider(key: string): MapsProvider {
 
   return {
     name: 'google',
+    async resolve(point, locale) {
+      const id = point.placeId ?? (await this.suggest(point.address, locale, ''))[0]?.id;
+      return id ? this.retrieve(id, locale, '') : null;
+    },
     async suggest(query, locale, session) {
       const data = await json<{
         suggestions?: { placePrediction: { placeId: string; structuredFormat: { mainText: { text: string }; secondaryText?: { text: string } } } }[];

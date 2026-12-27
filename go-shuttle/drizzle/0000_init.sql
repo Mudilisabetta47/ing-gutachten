@@ -454,7 +454,7 @@ CREATE TABLE "rides" (
 	"eta_at" timestamp with time zone,
 	"delay_minutes" integer DEFAULT 0 NOT NULL,
 	"delay_notified_at" timestamp with time zone,
-	"tracking_token_hash" text,
+	"tracking_nonce" text DEFAULT gen_random_uuid()::text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -543,7 +543,6 @@ CREATE TABLE "vehicle_classes" (
 	"name" jsonb NOT NULL,
 	"description" jsonb NOT NULL,
 	"examples" text DEFAULT '' NOT NULL,
-	"silhouette" text DEFAULT 'sedan' NOT NULL,
 	"max_passengers" integer NOT NULL,
 	"max_luggage" integer NOT NULL,
 	"sort_order" integer DEFAULT 0 NOT NULL,
@@ -673,7 +672,6 @@ CREATE INDEX "rides_pickup_idx" ON "rides" USING btree ("pickup_at");--> stateme
 CREATE INDEX "rides_driver_idx" ON "rides" USING btree ("driver_id","pickup_at");--> statement-breakpoint
 CREATE INDEX "rides_vehicle_idx" ON "rides" USING btree ("vehicle_id","pickup_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "rides_booking_leg_uq" ON "rides" USING btree ("booking_id","leg");--> statement-breakpoint
-CREATE UNIQUE INDEX "rides_tracking_uq" ON "rides" USING btree ("tracking_token_hash");--> statement-breakpoint
 CREATE INDEX "sessions_user_idx" ON "sessions" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "shifts_driver_idx" ON "shifts" USING btree ("driver_id","starts_at");--> statement-breakpoint
 CREATE INDEX "support_user_idx" ON "support_tickets" USING btree ("user_id");--> statement-breakpoint

@@ -85,6 +85,7 @@ export default {
     email_taken: 'Für diese E-Mail-Adresse gibt es bereits ein Konto.',
     weak_password: 'Das Passwort braucht mindestens 10 Zeichen mit Buchstaben und Ziffern.',
     invalid_token: 'Der Link ist ungültig oder abgelaufen.',
+    price_changed: 'Der Preis hat sich geändert. Bitte berechnen Sie ihn neu.',
     quote_expired: 'Das Angebot ist abgelaufen. Bitte berechnen Sie den Preis neu.',
     lead_time: 'So kurzfristig ist keine Online-Buchung möglich. Bitte rufen Sie uns an.',
     past_date: 'Der Abholzeitpunkt liegt in der Vergangenheit.',
@@ -107,6 +108,7 @@ export default {
     file_type: 'Dieser Dateityp wird nicht unterstützt (PDF, JPG, PNG, WEBP).',
     in_use: 'Der Eintrag wird noch verwendet und kann nicht gelöscht werden.',
     duplicate: 'Ein Eintrag mit diesem Wert existiert bereits.',
+    invalid_signature: 'Ungültige Signatur.',
     location_denied: 'Standortzugriff wurde abgelehnt. Bitte erlauben Sie ihn in den Browsereinstellungen.',
   },
   bookingStatus: {

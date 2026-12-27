@@ -21,12 +21,11 @@ export default {
     language: 'Sprache',
   },
   hero: {
-    eyebrow: 'Chauffeur- und Transferservice aus Norddeutschland',
     line1: 'Ihr Ziel.',
     line2: 'Unser Service.',
     sub: 'Professionelle Chauffeurfahrten, Flughafentransfers und individuelle Mobilitätslösungen.',
-    scroll: 'Entdecken',
-    illustration: 'Stilisierte Darstellung einer dunklen Limousine im Studiolicht',
+    photo: 'Symbolfoto',
+    alt: 'Schwarze Limousine mit Chauffeur',
   },
   quick: {
     title: 'Ihre Fahrt',
@@ -39,6 +38,11 @@ export default {
     hourly: 'Stundenweise',
     oneWay: 'Transfer',
     duration: 'Dauer (Stunden)',
+  },
+  band: {
+    title: 'Abgeholt am Terminal. Erwartet mit Ihrem Namen.',
+    cta: 'Flughafentransfer planen',
+    alt: 'Ankunft am Flughafen',
   },
   intro: {
     statement:
@@ -58,6 +62,7 @@ export default {
     text: 'Verbindliche Kapazitäten je Klasse. Die genannten Modelle sind Beispiele für die Fahrzeugkategorie, keine Zusage eines bestimmten Fahrzeugs.',
     passengers: 'bis {count} Fahrgäste',
     luggage: 'bis {count} Gepäckstücke',
+    capacity: 'Kapazität',
     examples: 'Beispiele',
     orSimilar: 'oder vergleichbar',
     choose: 'Diese Klasse buchen',

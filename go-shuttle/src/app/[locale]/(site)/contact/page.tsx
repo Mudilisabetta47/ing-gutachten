@@ -18,7 +18,7 @@ export default async function ContactPage({ params }: { params: Promise<{ locale
   const provider = await getProviderSettings();
   return (
     <>
-      <PageHero eyebrow={t('eyebrow')} title={t('title')} lead={t('text')}>
+      <PageHero title={t('title')} lead={t('text')}>
         {!isPlaceholder(provider.phone) && (
           <a className="btn btn-light" href={`tel:${provider.phone.replace(/\s/g, '')}`}>
             {provider.phone}
@@ -30,11 +30,9 @@ export default async function ContactPage({ params }: { params: Promise<{ locale
           </a>
         )}
       </PageHero>
-      <section className="section bg-mist">
+      <section className="section">
         <div className="wrap max-w-3xl">
-          <div className="card">
-            <ContactForm />
-          </div>
+          <ContactForm />
         </div>
       </section>
     </>

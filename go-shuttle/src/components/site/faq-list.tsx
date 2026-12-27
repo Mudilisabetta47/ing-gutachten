@@ -8,17 +8,15 @@ export function FaqList({ items }: { items: [string, string][] }) {
   const [open, setOpen] = useState<number | null>(0);
   const id = useId();
   return (
-    <ul className="divide-y divide-line border-y border-line">
+    <ul className="divide-y divide-line border-b border-line border-t border-t-navy-900">
       {items.map(([q, a], i) => {
         const expanded = open === i;
         return (
           <li key={q}>
             <h3>
-              <button type="button" className="flex w-full items-center justify-between gap-6 py-5 text-left text-base font-bold md:text-lg" aria-expanded={expanded} aria-controls={`${id}-${i}`} id={`${id}-h${i}`} onClick={() => setOpen(expanded ? null : i)}>
+              <button type="button" className="flex w-full items-center justify-between gap-6 py-6 text-left text-lg font-medium tracking-tight md:text-xl" aria-expanded={expanded} aria-controls={`${id}-${i}`} id={`${id}-h${i}`} onClick={() => setOpen(expanded ? null : i)}>
                 {q}
-                <span className={`grid size-8 shrink-0 place-items-center rounded-full border transition-all duration-500 ${expanded ? 'rotate-45 border-royal-500 bg-royal-500 text-white' : 'border-line'}`}>
-                  <Icon name="plus" size={16} />
-                </span>
+                <Icon name="plus" size={20} className={`shrink-0 transition-transform duration-500 ease-out-expo ${expanded ? 'rotate-45 text-royal-500' : ''}`} />
               </button>
             </h3>
             <AnimatePresence initial={false}>

@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { Reveal } from '@/components/motion/reveal';
+import { Reveal, SplitHeading } from '@/components/motion/reveal';
 import { BookButton } from '@/components/site/book-button';
 import { JsonLd } from '@/components/site/json-ld';
 import { PageHero } from '@/components/site/page-hero';
-import { ServiceCard } from '@/components/site/service-card';
+import { ServiceIndex } from '@/components/site/service-index';
 import { Icon } from '@/components/ui/icon';
 import { airportPages, cities, cityBySlug } from '@/content/locations';
 import { serviceByKey } from '@/content/services';
 import { Link } from '@/i18n/navigation';
-import { media } from '@/server/content/media';
+import { cityPhoto } from '@/server/content/media';
 import { absoluteUrl, breadcrumbSchema, pageMetadata, serviceSchema } from '@/server/content/seo';
+import { serviceRows } from '@/server/content/service-rows';
 
 type Params = { locale: 'de' | 'en'; city: string };
 
@@ -41,36 +42,34 @@ export default async function CityPage({ params }: { params: Promise<Params> }) 
     <>
       <JsonLd data={serviceSchema(city.headline[locale], city.intro[locale], url, name)} />
       <JsonLd data={breadcrumbSchema([{ name: t('all'), url: absoluteUrl('/locations', locale) }, { name, url }])} />
-      <PageHero eyebrow={t('eyebrow')} title={city.headline[locale]} silhouette={city.core ? 'sedan' : 'limousine'} motif="city" image={media(`cities/${city.key}.jpg`)}>
+      <PageHero title={city.headline[locale]} image={cityPhoto(city.key)}>
         <BookButton draft={{ pickup: { address: `${city.name.de}, Deutschland`, lat: city.lat, lng: city.lng } }}>
           {t('bookFrom', { city: name })} <Icon name="arrow" size={18} />
         </BookButton>
       </PageHero>
       <section className="section">
-        <div className="wrap grid gap-12 lg:grid-cols-[1.1fr_1fr]">
+        <div className="wrap grid gap-14 lg:grid-cols-[1.3fr_1fr] lg:gap-24">
           <Reveal>
-            <p className="text-xl font-semibold leading-relaxed md:text-2xl">{city.intro[locale]}</p>
+            <p className="text-[clamp(1.5rem,2.6vw,2.25rem)] font-medium leading-[1.28] tracking-[-0.022em]">{city.intro[locale]}</p>
           </Reveal>
           <Reveal delay={0.1}>
             <h2 className="eyebrow">{t('routes')}</h2>
-            <ul className="mt-4">
+            <ul className="mt-3 border-t border-navy-900">
               {city.routes[locale].map(([route, note]) => (
                 <li key={route} className="border-b border-line py-4">
-                  <p className="flex items-center gap-2 font-bold">
-                    <Icon name="route" className="shrink-0 text-royal-500" /> {route}
-                  </p>
-                  <p className="mt-1 pl-7 text-sm leading-relaxed text-muted">{note}</p>
+                  <p className="text-lg font-medium">{route}</p>
+                  <p className="mt-1 leading-relaxed text-muted">{note}</p>
                 </li>
               ))}
             </ul>
             <h2 className="eyebrow mt-10">{t('airports')}</h2>
-            <ul className="mt-4 flex flex-wrap gap-2">
+            <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-3">
               {city.airports.map((iata) => {
                 const airport = airportPages.find((a) => a.iata === iata);
                 return airport ? (
                   <li key={iata}>
-                    <Link href={{ pathname: '/airport-transfers/[code]', params: { code: airport.slug[locale] } }} className="btn btn-secondary btn-sm">
-                      <Icon name="plane" size={16} /> {airport.name[locale]}
+                    <Link href={{ pathname: '/airport-transfers/[code]', params: { code: airport.slug[locale] } }} className="link-arrow">
+                      {airport.name[locale]} <Icon name="arrow" size={16} />
                     </Link>
                   </li>
                 ) : null;
@@ -81,16 +80,11 @@ export default async function CityPage({ params }: { params: Promise<Params> }) 
       </section>
       <section className="section bg-mist">
         <div className="wrap">
-          <h2 className="h2">{t('services')}</h2>
-          <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {city.services.map((key) => {
-              const s = serviceByKey(key);
-              return s ? <ServiceCard key={key} service={s} locale={locale} /> : null;
-            })}
-          </div>
-          <nav aria-label={t('all')} className="mt-14 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
+          <SplitHeading text={t('services')} className="h2 mb-12" />
+          <ServiceIndex items={serviceRows(locale, city.services.flatMap((key) => serviceByKey(key) ?? []))} />
+          <nav aria-label={t('all')} className="mt-16 flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem]">
             {nearby.map((c) => (
-              <Link key={c.key} href={{ pathname: '/locations/[city]', params: { city: c.slug[locale] } }} className="text-muted hover:text-royal-500">
+              <Link key={c.key} href={{ pathname: '/locations/[city]', params: { city: c.slug[locale] } }} className="text-muted underline-offset-4 hover:text-navy-900 hover:underline">
                 {c.headline[locale]}
               </Link>
             ))}

@@ -1,5 +1,5 @@
 {
-  "id": "c32c6ead-f213-472a-81a1-1233ce34436b",
+  "id": "834f9ad2-f32a-458e-a2b4-efdbf1d90514",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -3634,11 +3634,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "tracking_token_hash": {
-          "name": "tracking_token_hash",
+        "tracking_nonce": {
+          "name": "tracking_nonce",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "gen_random_uuid()::text"
         },
         "created_at": {
           "name": "created_at",
@@ -3724,21 +3725,6 @@
             },
             {
               "expression": "leg",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "rides_tracking_uq": {
-          "name": "rides_tracking_uq",
-          "columns": [
-            {
-              "expression": "tracking_token_hash",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4463,13 +4449,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "silhouette": {
-          "name": "silhouette",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sedan'"
         },
         "max_passengers": {
           "name": "max_passengers",

@@ -15,10 +15,10 @@ export function CookieNotice() {
   }, []);
   if (!show) return null;
   return (
-    <div role="region" aria-label={t('notice')} className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-xl flex-col gap-3 rounded-lg border border-line bg-white p-4 text-sm text-navy-900 shadow-[0_20px_60px_-20px_rgb(16_27_48/0.4)] sm:flex-row sm:items-center">
+    <div role="region" aria-label={t('notice')} className="fixed inset-x-3 bottom-3 z-40 flex max-w-md flex-col gap-3 border border-navy-900 bg-white p-4 text-sm text-navy-900 sm:left-auto sm:flex-row sm:items-center">
       <p className="flex-1">
         {t('notice')}{' '}
-        <Link href="/cookies" className="font-bold text-royal-500 underline underline-offset-2">
+        <Link href="/cookies" className="underline underline-offset-4">
           {t('details')}
         </Link>
       </p>

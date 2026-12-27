@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Reveal } from '@/components/motion/reveal';
 import { PageHero } from '@/components/site/page-hero';
-import { Icon, type IconName } from '@/components/ui/icon';
 import { Link } from '@/i18n/navigation';
+import { media } from '@/server/content/media';
 import { pageMetadata } from '@/server/content/seo';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: 'de' | 'en' }> }): Promise<Metadata> {
@@ -16,36 +16,27 @@ export default async function BusinessTravelPage({ params }: { params: Promise<{
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('site.business');
-  const features: { key: 'booking' | 'approval' | 'cost' | 'billing' | 'limits' | 'api'; icon: IconName }[] = [
-    { key: 'booking', icon: 'users' },
-    { key: 'approval', icon: 'check' },
-    { key: 'cost', icon: 'grid' },
-    { key: 'billing', icon: 'invoice' },
-    { key: 'limits', icon: 'sliders' },
-    { key: 'api', icon: 'key' },
-  ];
+  const nav = await getTranslations('site.nav');
+  const features = ['booking', 'approval', 'cost', 'billing', 'limits', 'api'] as const;
   return (
     <>
-      <PageHero eyebrow={t('eyebrow')} title={t('title')} lead={t('text')} motif="office" silhouette="sedan">
+      <PageHero title={t('title')} lead={t('text')} image={media('business.jpg', 'interior.jpg')}>
         <Link href="/auth/register-business" className="btn btn-primary">
           {t('cta')}
         </Link>
         <Link href="/auth/login" className="btn btn-ghost-light">
-          Login
+          {nav('login')}
         </Link>
       </PageHero>
       <section className="section">
-        <ul className="wrap grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {features.map(({ key, icon }, i) => (
-            <Reveal as="li" key={key} delay={(i % 3) * 0.08} className="card">
-              <span className="grid size-12 place-items-center rounded-md bg-navy-900 text-white">
-                <Icon name={icon} size={24} />
-              </span>
-              <h2 className="h3 mt-10">{t(`features.${key}.title`)}</h2>
-              <p className="mt-2 leading-relaxed text-muted">{t(`features.${key}.text`)}</p>
+        <dl className="wrap">
+          {features.map((key) => (
+            <Reveal key={key} className="grid gap-3 border-b border-line py-9 first:border-t first:border-t-navy-900 md:grid-cols-[1fr_1.4fr] md:gap-16">
+              <dt className="h2 !text-[clamp(1.6rem,3vw,2.6rem)]">{t(`features.${key}.title`)}</dt>
+              <dd className="lead max-w-xl self-center">{t(`features.${key}.text`)}</dd>
             </Reveal>
           ))}
-        </ul>
+        </dl>
       </section>
     </>
   );

@@ -258,7 +258,6 @@ export const vehicleClasses = pgTable('vehicle_classes', {
   name: jsonb('name').$type<LocalizedText>().notNull(),
   description: jsonb('description').$type<LocalizedText>().notNull(),
   examples: text('examples').notNull().default(''),
-  silhouette: text('silhouette').$type<'sedan' | 'limousine' | 'van' | 'vipvan'>().notNull().default('sedan'),
   maxPassengers: integer('max_passengers').notNull(),
   maxLuggage: integer('max_luggage').notNull(),
   sortOrder: integer('sort_order').notNull().default(0),
@@ -600,7 +599,8 @@ export const rides = pgTable(
     etaAt: ts('eta_at'),
     delayMinutes: integer('delay_minutes').notNull().default(0),
     delayNotifiedAt: ts('delay_notified_at'),
-    trackingTokenHash: text('tracking_token_hash'),
+    /** Part of the signed tracking link; changing it revokes links already sent. */
+    trackingNonce: text('tracking_nonce').notNull().default(sql`gen_random_uuid()::text`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -609,7 +609,6 @@ export const rides = pgTable(
     index('rides_driver_idx').on(t.driverId, t.pickupAt),
     index('rides_vehicle_idx').on(t.vehicleId, t.pickupAt),
     uniqueIndex('rides_booking_leg_uq').on(t.bookingId, t.leg),
-    uniqueIndex('rides_tracking_uq').on(t.trackingTokenHash),
   ],
 );
 

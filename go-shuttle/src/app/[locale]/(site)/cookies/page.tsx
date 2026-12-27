@@ -22,7 +22,7 @@ export default async function CookiesPage({ params }: { params: Promise<{ locale
   ];
   return (
     <>
-      <PageHero eyebrow={f('legal')} title={f('cookies')} lead={t('notice')} />
+      <PageHero title={f('cookies')} lead={t('notice')} compact />
       <section className="section">
         <div className="wrap max-w-3xl">
           <div className="overflow-x-auto">

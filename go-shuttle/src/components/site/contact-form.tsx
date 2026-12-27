@@ -30,7 +30,7 @@ export function ContactForm({ subject = '' }: { subject?: string }) {
 
   if (state === 'done') {
     return (
-      <p role="status" className="rounded-lg border border-ok/30 bg-ok/10 p-6 font-bold text-ok">
+      <p role="status" className="border-l-2 border-ok bg-ok/10 p-6 font-medium text-ok">
         {t('success')}
       </p>
     );
