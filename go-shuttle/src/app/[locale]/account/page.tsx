@@ -11,7 +11,7 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
   const t = await getTranslations('account');
   if (session.user.emailVerified) await claimGuestBookings(session.user.id, session.user.email);
   const all = await myBookings(session.user.id);
-  const now = Date.now();
+  const now = new Date().getTime();
   const open = (b: (typeof all)[number]) => !['cancelled', 'completed', 'rejected'].includes(b.status) && b.pickupAt.getTime() > now - 6 * 3600_000;
   return (
     <>

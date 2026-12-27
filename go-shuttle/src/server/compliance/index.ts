@@ -50,13 +50,10 @@ export function evaluate(rules: Rule[], kind: 'driver' | 'vehicle', subject: Dri
 }
 
 export async function loadComplianceData(driverIds: string[], vehicleIds: string[], db: DbOrTx = getDb()) {
-  const [rules, airportRows, docs] = await Promise.all([
-    db.select().from(complianceRules).where(eq(complianceRules.active, true)),
-    db.select().from(airports),
-    driverIds.length || vehicleIds.length
-      ? db.select().from(documents).where(and(inArray(documents.ownerId, [...driverIds, ...vehicleIds])))
-      : Promise.resolve([]),
-  ]);
+  // Sequential on purpose: `db` may be a transaction bound to a single connection.
+  const rules = await db.select().from(complianceRules).where(eq(complianceRules.active, true));
+  const airportRows = await db.select().from(airports);
+  const docs = driverIds.length || vehicleIds.length ? await db.select().from(documents).where(and(inArray(documents.ownerId, [...driverIds, ...vehicleIds]))) : [];
   return {
     rules,
     docsFor: (ownerId: string) => docs.filter((d) => d.ownerId === ownerId),

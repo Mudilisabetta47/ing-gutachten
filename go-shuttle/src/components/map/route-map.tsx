@@ -109,12 +109,11 @@ function TileMap({ points, geometry, styleUrl, label, className }: Props & { sty
       state.current?.map.remove();
       state.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [styleUrl]);
 
   const shape = JSON.stringify(geometry);
-  useEffect(() => draw(true), [shape]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => draw(false), [points]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => draw(true), [shape]);
+  useEffect(() => draw(false), [points]);
 
   return <div ref={container} role="region" aria-label={label} className={`overflow-hidden rounded-lg ${className ?? ''}`} />;
 }

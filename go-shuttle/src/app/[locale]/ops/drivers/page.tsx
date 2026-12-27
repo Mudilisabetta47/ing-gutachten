@@ -11,7 +11,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
   const session = await requirePage(locale, 'ops.drivers');
   const t = await getTranslations('ops');
   const db = getDb();
-  const since = new Date(Date.now() - 30 * 86_400_000);
+  const since = new Date(new Date().getTime() - 30 * 86_400_000);
   const [names, rideStats, hours] = await Promise.all([
     db.select({ id: drivers.id, first: users.firstName, last: users.lastName }).from(drivers).innerJoin(users, eq(users.id, drivers.userId)).orderBy(users.lastName),
     db.select({ driverId: rides.driverId, rides: sql<number>`count(*)::int` }).from(rides).where(and(eq(rides.status, 'completed'), gte(rides.pickupAt, since))).groupBy(rides.driverId),

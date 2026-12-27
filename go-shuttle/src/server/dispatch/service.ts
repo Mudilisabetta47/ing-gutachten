@@ -49,12 +49,10 @@ async function loadContext(rideId: string, db: DbOrTx) {
   const window = 36 * 3600_000;
   const from = new Date(row.ride.pickupAt.getTime() - window);
   const to = new Date(row.ride.pickupAt.getTime() + window);
-  const [others, shiftRows, resources, settings] = await Promise.all([
-    db.select().from(rides).where(and(gte(rides.pickupAt, from), lt(rides.pickupAt, to), inArray(rides.status, [...ACTIVE]), ne(rides.id, rideId))),
-    db.select().from(shifts).where(and(gte(shifts.endsAt, from), lt(shifts.startsAt, to))),
-    listResources(),
-    getPricingSettings(),
-  ]);
+  // Sequential on purpose: `db` may be a transaction bound to a single connection.
+  const others = await db.select().from(rides).where(and(gte(rides.pickupAt, from), lt(rides.pickupAt, to), inArray(rides.status, [...ACTIVE]), ne(rides.id, rideId)));
+  const shiftRows = await db.select().from(shifts).where(and(gte(shifts.endsAt, from), lt(shifts.startsAt, to)));
+  const [resources, settings] = await Promise.all([listResources(), getPricingSettings()]);
   const compliance = await loadComplianceData(resources.drivers.map((d) => d.driver.id), resources.vehicles.map((v) => v.vehicle.id), db);
   return { row, others, shiftRows, resources, settings, compliance };
 }

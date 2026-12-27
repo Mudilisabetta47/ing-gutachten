@@ -8,8 +8,10 @@ const config = [
   {
     rules: {
       'react-hooks/set-state-in-effect': 'off',
+      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
+  { files: ['src/i18n/messages/**', '*.config.mjs'], rules: { 'import/no-anonymous-default-export': 'off' } },
 ];
 
 export default config;
