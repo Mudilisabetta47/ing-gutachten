@@ -1,0 +1,76 @@
+# GO-SHUTTLE on your own computer: http://localhost:3000
+#
+#   docker compose -f docker-compose.local.yml up --build
+#
+# Loads TEST data and test logins; no real payments, e-mails or maps.
+# Reachable only from this computer. Never use this file for a public server.
+name: goshuttle-local
+
+x-app: &app
+  image: goshuttle-local
+  environment:
+    DATABASE_URL: postgres://goshuttle:goshuttle@db:5432/goshuttle
+    REDIS_URL: redis://redis:6379
+    APP_URL: http://localhost:3000
+    MAPS_PROVIDER: dev
+    ALLOW_DEV_MAPS: 'true'
+  volumes:
+    - appdata:/app/.data
+
+services:
+  setup:
+    <<: *app
+    build: .
+    command:
+      - sh
+      - -c
+      - |
+        # Keys are generated once on this computer and never leave it.
+        if [ ! -s .data/local.env ]; then
+          node -e "const k=()=>require('crypto').randomBytes(32).toString('base64');console.log('export APP_SECRET='+k()+'\nexport ENCRYPTION_KEY='+k())" > .data/local.env
+        fi
+        . .data/local.env
+        npx tsx scripts/migrate.ts && NODE_ENV=development npx tsx scripts/seed.ts --demo
+    healthcheck: { disable: true }
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  web:
+    <<: *app
+    pull_policy: never
+    command: ['sh', '-c', '. .data/local.env && exec npx next start -p 3000']
+    ports: ['127.0.0.1:3000:3000']
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  worker:
+    <<: *app
+    pull_policy: never
+    command: ['sh', '-c', '. .data/local.env && exec npx tsx src/worker/index.ts']
+    healthcheck: { disable: true }
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: goshuttle
+      POSTGRES_PASSWORD: goshuttle
+      POSTGRES_DB: goshuttle
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U goshuttle']
+      interval: 3s
+      retries: 40
+
+  redis:
+    image: redis:7
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 40
+
+volumes:
+  pgdata:
+  appdata:

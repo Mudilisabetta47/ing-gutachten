@@ -10,6 +10,20 @@ Drizzle · Redis/BullMQ · Stripe · Mapbox/Google · S3.
 
 ## Lokal starten
 
+### Am einfachsten: mit Docker
+
+Voraussetzung: [Docker Desktop](https://www.docker.com/products/docker-desktop/) läuft. Im Ordner `go-shuttle`:
+
+```bash
+docker compose -f docker-compose.local.yml up --build
+```
+
+Dann http://localhost:3000 öffnen. Testdaten und Testlogins (unten) sind geladen. Kunde, Fahrer und
+Firma melden sich direkt an; Admin und Disposition richten beim ersten Mal eine Authenticator-App ein.
+Beenden mit `Strg+C`, alles samt Daten entfernen mit `docker compose -f docker-compose.local.yml down -v`.
+
+### Ohne Docker (für die Entwicklung)
+
 Voraussetzungen: Node 22.12+, PostgreSQL 16, Redis (optional).
 
 ```bash
