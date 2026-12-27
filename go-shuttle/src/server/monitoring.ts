@@ -1,6 +1,5 @@
 /** Structured error reporting. Forwards to ERROR_WEBHOOK_URL when configured. */
-import { env } from './env';
-
+// Reads process.env directly: error reporting must work even when configuration is invalid.
 export function reportError(error: unknown, context: Record<string, unknown> = {}) {
   const err = error instanceof Error ? error : new Error(String(error));
   const payload = {
@@ -11,7 +10,7 @@ export function reportError(error: unknown, context: Record<string, unknown> = {
     ...context,
   };
   console.error(JSON.stringify(payload));
-  const url = env().ERROR_WEBHOOK_URL;
+  const url = process.env.ERROR_WEBHOOK_URL;
   if (url) {
     fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => {});
   }

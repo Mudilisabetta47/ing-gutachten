@@ -23,6 +23,7 @@ const schema = z.object({
   STRIPE_WEBHOOK_SECRET: optional,
 
   MAPS_PROVIDER: z.enum(['mapbox', 'google', 'dev', 'none']).optional(),
+  ALLOW_DEV_MAPS: z.enum(['true', 'false']).default('false'),
   MAPBOX_TOKEN: optional,
   GOOGLE_MAPS_API_KEY: optional,
 
@@ -75,10 +76,11 @@ export function mapsProviderName(): 'mapbox' | 'google' | 'dev' | 'none' {
   const explicit = e.MAPS_PROVIDER;
   if (explicit === 'mapbox') return e.MAPBOX_TOKEN ? 'mapbox' : 'none';
   if (explicit === 'google') return e.GOOGLE_MAPS_API_KEY ? 'google' : 'none';
+  // The built-in gazetteer produces estimates only: in production it needs a second, explicit switch.
+  if (explicit === 'dev' && e.NODE_ENV === 'production' && e.ALLOW_DEV_MAPS !== 'true') return 'none';
   if (explicit) return explicit;
   if (e.MAPBOX_TOKEN) return 'mapbox';
   if (e.GOOGLE_MAPS_API_KEY) return 'google';
-  // The built-in gazetteer produces estimates only and is never used in production.
   return e.NODE_ENV === 'production' ? 'none' : 'dev';
 }
 
