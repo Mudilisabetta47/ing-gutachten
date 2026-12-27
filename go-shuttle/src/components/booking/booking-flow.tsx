@@ -28,6 +28,8 @@ type Quote = {
 };
 
 export type BookingFlowProps = {
+  /** Where to continue after booking. */
+  context?: 'public' | 'business' | 'ops';
   classes: FleetClass[];
   extras: { code: string; name: string; priceCents: number; maxQuantity: number }[];
   paymentOnline: boolean;
@@ -214,7 +216,7 @@ export function BookingFlow(props: BookingFlowProps) {
 
   const submit = async () => {
     const needsBilling = !(business && props.company) && street && zip && city;
-    const result = await api<{ reference: string; token: string; checkoutUrl: string | null }>('/api/bookings', {
+    const result = await api<{ reference: string; token: string; checkoutUrl: string | null; bookingId?: string }>('/api/bookings', {
       body: {
         quoteId: quote!.id,
         vehicleClass: classCode,
@@ -241,6 +243,8 @@ export function BookingFlow(props: BookingFlowProps) {
       /* ignore */
     }
     if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
+    else if (props.context === 'ops' && result.bookingId) router.push({ pathname: '/ops/bookings/[id]', params: { id: result.bookingId } });
+    else if (props.context === 'business') router.push({ pathname: '/business/bookings/[reference]', params: { reference: result.reference } });
     else router.push({ pathname: '/booking/[reference]', params: { reference: result.reference }, query: { token: result.token } });
   };
 

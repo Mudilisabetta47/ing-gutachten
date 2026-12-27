@@ -7,7 +7,7 @@ export default async function Page({ params }: { params: Promise<{ locale: 'de' 
   await requireCompanyPage(locale, 'book');
   return (
     <div className="panel -m-0 [&>div]:!px-4 [&>div]:!pt-6 md:[&>div]:!px-8">
-      <BookingFlow {...await bookingFlowProps(locale)} />
+      <BookingFlow {...await bookingFlowProps(locale)} context="business" />
     </div>
   );
 }

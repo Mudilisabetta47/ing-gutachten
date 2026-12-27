@@ -3,8 +3,7 @@ import { and, eq, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import type { BookingData } from '@/shared/booking-schema';
 import { formatMoney, splitGross } from '@/shared/money';
 import { audit } from '../audit';
-import { companyCan } from '../auth/permissions';
-import { isStaff } from '../auth/permissions';
+import { companyCan, isStaff } from '../auth/permissions';
 import { getPricingSettings, getProviderSettings, getVehicleClasses, isPlaceholder } from '../content/queries';
 import { getDb, type DbOrTx } from '../db';
 import { bookings, companies, companyMembers, costCenters, discountCodes, invoices, passengers, rides, users } from '../db/schema';
@@ -69,7 +68,8 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
   // A resubmitted form (double click, retry) returns the first booking.
   const [existing] = await db.select().from(bookings).where(eq(bookings.idempotencyKey, data.idempotencyKey));
   if (existing) {
-    if (existing.userId !== actor.userId || existing.contactEmail !== data.contactEmail) throw conflict('conflict');
+    const sameOwner = existing.userId === actor.userId || (existing.source === 'ops' && actor.role !== 'guest' && isStaff(actor.role));
+    if (!sameOwner || existing.contactEmail !== data.contactEmail.toLowerCase()) throw conflict('conflict');
     const accessToken = randomToken();
     await db.update(bookings).set({ accessTokenHash: sha256(accessToken) }).where(eq(bookings.id, existing.id));
     return { booking: existing, accessToken, needsPayment: existing.status === 'pending_payment' && existing.paymentMethod === 'online' };
@@ -102,6 +102,8 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
 
   const accessToken = randomToken();
   const request = quote.request;
+  // Bookings keyed in by dispatch belong to the customer, not to the staff account.
+  const ownerId = actor.role !== 'guest' && isStaff(actor.role) ? null : actor.userId;
 
   const booking = await db.transaction(async (tx) => {
     let companyRow: typeof companies.$inferSelect | undefined;
@@ -150,7 +152,7 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
         reference: newReference(),
         status,
         tripType: request.tripType,
-        userId: actor.userId,
+        userId: ownerId,
         companyId: company?.id ?? null,
         costCenterId,
         passengerDirectoryId: passengerId,

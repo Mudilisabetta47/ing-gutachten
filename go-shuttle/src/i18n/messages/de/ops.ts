@@ -60,7 +60,7 @@ export default {
     decline: 'Ablehnen',
     declineReason: 'Grund der Ablehnung',
     action: { accepted: 'Fahrt annehmen', en_route: 'Losfahren', arrived: 'Am Abholort angekommen', passenger_on_board: 'Fahrgast aufgenommen', in_progress: 'Fahrt beginnen', destination_reached: 'Ziel erreicht', completed: 'Fahrt abschließen' },
-    location: { title: 'Standortfreigabe', text: 'Während dieser aktiven Fahrt wird Ihr Standort an die Leitstelle und im Tracking-Link an den Kunden übertragen. Die Übertragung endet mit dem Abschluss der Fahrt. Halten Sie die App geöffnet – im Hintergrund pausieren mobile Browser die Ortung.', allow: 'Standort übertragen', active: 'Standort wird übertragen', paused: 'Standortübertragung pausiert', last: 'Zuletzt gesendet {time}', queued: '{count} Punkte warten auf Übertragung' },
+    location: { title: 'Standortfreigabe', text: 'Während dieser aktiven Fahrt wird Ihr Standort an die Leitstelle und im Tracking-Link an den Kunden übertragen. Die Übertragung endet mit dem Abschluss der Fahrt. Halten Sie die App geöffnet – im Hintergrund pausieren mobile Browser die Ortung.', allow: 'Standort übertragen', active: 'Standort wird übertragen', paused: 'Standortübertragung pausiert', stop: 'Übertragung anhalten', last: 'Zuletzt gesendet {time}', queued: '{count} Punkte warten auf Übertragung' },
     offline: 'Offline – Daten werden gesendet, sobald Sie wieder verbunden sind.',
     schedule: 'Ihre Schichten',
     noShifts: 'Keine geplanten Schichten.',

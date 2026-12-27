@@ -13,7 +13,7 @@ export default async function Page({ params }: { params: Promise<{ locale: 'de' 
       <PageTitle title={t('newBooking')} />
       <p className="mb-3 text-sm text-muted">{t('opsNote')}</p>
       <div className="panel [&>div]:!px-4 [&>div]:!pt-6 md:[&>div]:!px-8">
-        <BookingFlow {...await bookingFlowProps(locale)} />
+        <BookingFlow {...await bookingFlowProps(locale)} context="ops" />
       </div>
     </>
   );

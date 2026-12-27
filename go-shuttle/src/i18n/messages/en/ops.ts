@@ -52,7 +52,7 @@ const ops: typeof de = {
     decline: 'Decline',
     declineReason: 'Reason for declining',
     action: { accepted: 'Accept ride', en_route: 'Start driving', arrived: 'Arrived at pickup', passenger_on_board: 'Passenger on board', in_progress: 'Start ride', destination_reached: 'Destination reached', completed: 'Complete ride' },
-    location: { title: 'Location sharing', text: 'During this active ride your location is sent to dispatch and shown to the customer on the tracking link. Sharing ends when the ride is completed. Keep the app open – mobile browsers pause location in the background.', allow: 'Share location', active: 'Sharing location', paused: 'Location sharing paused', last: 'Last sent {time}', queued: '{count} points waiting to be sent' },
+    location: { title: 'Location sharing', text: 'During this active ride your location is sent to dispatch and shown to the customer on the tracking link. Sharing ends when the ride is completed. Keep the app open – mobile browsers pause location in the background.', allow: 'Share location', active: 'Sharing location', paused: 'Location sharing paused', stop: 'Stop sharing', last: 'Last sent {time}', queued: '{count} points waiting to be sent' },
     offline: 'Offline – data is sent once you are connected again.',
     schedule: 'Your shifts',
     noShifts: 'No planned shifts.',
