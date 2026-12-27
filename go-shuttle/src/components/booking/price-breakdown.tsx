@@ -8,7 +8,7 @@ export function PriceBreakdown({ lines, grossCents, netCents, vatCents, vatRate 
   const locale = useLocale() === 'de' ? 'de' : 'en';
   if (grossCents == null) {
     return (
-      <div className="flex justify-between gap-4 border-t border-line pt-3 font-bold">
+      <div className="flex justify-between gap-4 border-t border-line pt-3 font-medium">
         <span>{t('total')}</span>
         <span>{common('onRequest')}</span>
       </div>
@@ -19,10 +19,10 @@ export function PriceBreakdown({ lines, grossCents, netCents, vatCents, vatRate 
       {lines.map((l, i) => (
         <div key={`${l.code}-${i}`} className="flex justify-between gap-4 py-1">
           <dt className="text-muted">{l.label[locale]}</dt>
-          <dd className={`shrink-0 tabular-nums ${l.amountCents < 0 ? 'text-ok' : ''}`}>{formatMoney(l.amountCents, locale)}</dd>
+          <dd className={`shrink-0 ${l.amountCents < 0 ? 'text-ok' : ''}`}>{formatMoney(l.amountCents, locale)}</dd>
         </div>
       ))}
-      <div className="mt-2 flex justify-between gap-4 border-t border-line pt-3 text-base font-extrabold">
+      <div className="mt-2 flex justify-between gap-4 border-t border-line pt-3 text-lg font-medium">
         <dt>{t('total')}</dt>
         <dd className="tabular-nums">{formatMoney(grossCents, locale)}</dd>
       </div>

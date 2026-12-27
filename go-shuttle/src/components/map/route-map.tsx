@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef } from 'react';
+import { cities } from '@/content/locations';
 import { GERMANY_BORDER } from '@/shared/germany';
 
 export type MapPoint = { lat: number; lng: number; kind: 'pickup' | 'dropoff' | 'stop' | 'vehicle'; label?: string; heading?: number | null };
@@ -13,62 +14,49 @@ export function RouteMap(props: Props) {
   return props.styleUrl ? <TileMap {...props} styleUrl={props.styleUrl} /> : <SchematicMap {...props} />;
 }
 
-const COLORS = { pickup: '#ffffff', dropoff: '#2454f4', stop: '#8ea6f9', vehicle: '#22c58b' };
+const COLORS = { pickup: '#101b30', dropoff: '#2454f4', stop: '#8ea6f9', vehicle: '#157f5b' };
 
+/** Light line map with city names for orientation; no tiles or third-party requests. */
 function SchematicMap({ points, geometry, label, className }: Props) {
   const reduced = useReducedMotion();
   const all: [number, number][] = [...(geometry ?? []), ...points.map((p) => [p.lng, p.lat] as [number, number])];
-  if (!all.length) return <div className={`rounded-lg bg-navy-900 ${className ?? ''}`} />;
+  if (!all.length) return <div className={`rounded-lg bg-mist ${className ?? ''}`} />;
   const k = Math.cos((52 * Math.PI) / 180);
   const xs = all.map(([lng]) => lng * k);
   const ys = all.map(([, lat]) => -lat);
-  let [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   // Keep a sensible minimum window and the 16:10 aspect ratio.
-  const span = Math.max((maxX - minX) * 1.35, (maxY - minY) * 1.35 * 1.6, 0.5);
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  minX = cx - span / 2;
-  minY = cy - span / 3.2;
+  const span = Math.max((right - left) * 1.5, (bottom - top) * 1.5 * 1.6, 1.2);
+  const minX = (left + right) / 2 - span / 2;
+  const minY = (top + bottom) / 2 - span / 3.2;
   const scale = 640 / span;
   const px = (lng: number) => (lng * k - minX) * scale;
   const py = (lat: number) => (-lat - minY) * scale;
   const path = (list: [number, number][]) => list.map(([lng, lat], i) => `${i ? 'L' : 'M'}${px(lng).toFixed(1)} ${py(lat).toFixed(1)}`).join(' ');
-  const route = geometry && geometry.length > 1 ? geometry : null;
-  // Estimated routes are straight segments; bend them slightly so they read as a connection.
-  const curved =
-    route && route.length <= 7
-      ? route
-          .map(([lng, lat], i) => {
-            if (!i) return `M${px(lng)} ${py(lat)}`;
-            const [a, b] = [px(route[i - 1]![0]), py(route[i - 1]![1])];
-            const [c, d] = [px(lng), py(lat)];
-            return `Q${(a + c) / 2 + (d - b) * 0.12} ${(b + d) / 2 - (c - a) * 0.12} ${c} ${d}`;
-          })
-          .join(' ')
-      : route
-        ? path(route)
-        : '';
+  const line = geometry && geometry.length > 1 ? path(geometry) : '';
+  // Cities inside the window that do not collide with a marker.
+  const places = cities.filter((city) => {
+    const [x, y] = [px(city.lng), py(city.lat)];
+    return x > 20 && x < 600 && y > 20 && y < 380 && points.every((p) => Math.hypot(px(p.lng) - x, py(p.lat) - y) > 34);
+  });
 
   return (
-    <svg viewBox="0 0 640 400" className={`rounded-lg bg-navy-900 ${className ?? ''}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid slice">
-      {Array.from({ length: 12 }, (_, i) => (
-        <g key={i} stroke="#fff" strokeOpacity="0.05">
-          <path d={`M0 ${i * 40}H640`} />
-          <path d={`M${i * 58} 0V400`} />
+    <svg viewBox="0 0 640 400" className={`rounded-lg bg-mist ${className ?? ''}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid slice">
+      <path d={path(GERMANY_BORDER.map(([lat, lng]) => [lng, lat]))} fill="#fff" stroke="#aab3c2" strokeWidth="1" />
+      {places.map((city) => (
+        <g key={city.key}>
+          <rect x={px(city.lng) - 2.5} y={py(city.lat) - 2.5} width="5" height="5" fill="#8a94a8" />
+          <text x={px(city.lng) + 8} y={py(city.lat) + 4} fill="#5b6577" fontSize="12">
+            {city.name.de}
+          </text>
         </g>
       ))}
-      <path d={path(GERMANY_BORDER.map(([lat, lng]) => [lng, lat]))} fill="#fff" fillOpacity="0.03" stroke="#8ea6f9" strokeOpacity="0.3" />
-      {curved && (
-        <>
-          <path d={curved} fill="none" stroke="#2454f4" strokeOpacity="0.25" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
-          <motion.path key={curved} d={curved} fill="none" stroke="#5a7df7" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: reduced ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.3, ease: [0.65, 0, 0.35, 1] }} />
-        </>
-      )}
+      {line && <motion.path key={line} d={line} fill="none" stroke="#2454f4" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: reduced ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.3, ease: [0.65, 0, 0.35, 1] }} />}
       {points.map((p, i) => (
         <motion.g key={`${p.kind}-${i}`} initial={false} animate={{ x: px(p.lng), y: py(p.lat) }} transition={{ duration: reduced ? 0 : 0.9, ease: 'easeInOut' }}>
-          <circle r={p.kind === 'vehicle' ? 11 : 9} fill={COLORS[p.kind]} stroke="#101b30" strokeWidth="3" />
+          <rect x="-8" y="-8" width="16" height="16" fill={COLORS[p.kind]} stroke="#fff" strokeWidth="3" />
           {p.label && (
-            <text y={-16} textAnchor="middle" fill="#fff" fontSize="13" fontWeight="700" stroke="#101b30" strokeWidth="3" paintOrder="stroke">
+            <text y={-16} textAnchor="middle" fill="#101b30" fontSize="13" fontWeight="600" stroke="#fff" strokeWidth="3" paintOrder="stroke">
               {p.label}
             </text>
           )}
@@ -82,7 +70,9 @@ function TileMap({ points, geometry, styleUrl, label, className }: Props & { sty
   const container = useRef<HTMLDivElement>(null);
   const state = useRef<{ map: import('maplibre-gl').Map; markers: import('maplibre-gl').Marker[]; lib: typeof import('maplibre-gl') } | null>(null);
   const latest = useRef({ points, geometry });
-  latest.current = { points, geometry };
+  useEffect(() => {
+    latest.current = { points, geometry };
+  });
 
   const draw = (fit: boolean) => {
     const current = state.current;
@@ -97,7 +87,7 @@ function TileMap({ points, geometry, styleUrl, label, className }: Props & { sty
       map.addLayer({ id: 'route', type: 'line', source: 'route', paint: { 'line-color': '#2454f4', 'line-width': 4 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
     }
     current.markers.forEach((m) => m.remove());
-    current.markers = pts.map((p) => new lib.Marker({ color: p.kind === 'pickup' ? '#101b30' : COLORS[p.kind] }).setLngLat([p.lng, p.lat]).addTo(map));
+    current.markers = pts.map((p) => new lib.Marker({ color: COLORS[p.kind] }).setLngLat([p.lng, p.lat]).addTo(map));
     const all: [number, number][] = [...(line ?? []), ...pts.map((p) => [p.lng, p.lat] as [number, number])];
     if (fit && all.length) {
       const bounds = all.reduce((b, c) => b.extend(c), new lib.LngLatBounds(all[0], all[0]));
