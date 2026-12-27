@@ -138,3 +138,16 @@ html.lenis, html.lenis body { height: auto; }
     scroll-behavior: auto !important;
   }
 }
+
+/* The hero photograph opens from a framed window while the page arrives. */
+@keyframes hero-open {
+  from { clip-path: inset(13% 16% 13% 16%); transform: scale(1.18); }
+  to { clip-path: inset(0 0 0 0); transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-open { animation: hero-open 2.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+
+/* A pinned scene takes the whole screen; the header returns on keyboard focus. */
+header.fixed { transition-property: background-color, border-color, transform; }
+html[data-immersive] header.fixed:not(:focus-within) { transform: translateY(-100%); }

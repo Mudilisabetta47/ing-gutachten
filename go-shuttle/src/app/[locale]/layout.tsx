@@ -38,7 +38,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <body>
         {/* Without JavaScript nothing may stay hidden behind an entrance animation. */}
         <noscript>
-          <style>{'[data-reveal]{opacity:1!important;transform:none!important;clip-path:none!important}'}</style>
+          <style>{'[data-reveal]{opacity:1!important;transform:none!important;clip-path:none!important;filter:none!important}[data-scene]{display:none!important}[data-scene-stack]{display:block!important}'}</style>
         </noscript>
         <NextIntlClientProvider>
           <MotionProvider>

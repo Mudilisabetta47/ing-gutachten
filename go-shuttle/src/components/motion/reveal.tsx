@@ -36,12 +36,15 @@ export function SplitHeading({
   className,
   delay = 0,
   immediate = false,
+  blur = false,
 }: {
   text: string;
   as?: 'h1' | 'h2' | 'h3' | 'p';
   className?: string;
   delay?: number;
   immediate?: boolean;
+  /** Words also come into focus; reserve for the largest headline. */
+  blur?: boolean;
 }) {
   const reduced = useReducedMotion();
   const Tag = motion[as];
@@ -56,7 +59,7 @@ export function SplitHeading({
       <span className="sr-only">{text}</span>
       {words.map((word, i) => (
         <span key={`${word}-${i}`} aria-hidden="true" className="-mb-[0.14em] inline-block overflow-hidden pb-[0.14em] align-bottom">
-          <motion.span data-reveal className="inline-block" variants={{ hidden: { y: '115%' }, shown: { y: '0%' } }} transition={reduced ? { duration: 0 } : { duration: 1.1, ease: EASE }}>
+          <motion.span data-reveal className="inline-block" variants={{ hidden: { y: '115%', ...(blur && { filter: 'blur(14px)' }) }, shown: { y: '0%', ...(blur && { filter: 'blur(0px)' }) } }} transition={reduced ? { duration: 0 } : { duration: 1.1, ease: EASE }}>
             {word}
             {i < words.length - 1 ? '\u00a0' : ''}
           </motion.span>

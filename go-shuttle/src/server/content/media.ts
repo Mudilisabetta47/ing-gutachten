@@ -14,7 +14,7 @@ const SERVICE_FALLBACK: Record<string, string> = {
   airport: 'airport.jpg',
   business: 'business.jpg',
   vip: 'fleet/first.jpg',
-  hotel: 'band.jpg',
+  hotel: 'hero.jpg',
   'trade-fair': 'business.jpg',
   'event-shuttle': 'fleet/business_van.jpg',
   wedding: 'fleet/first.jpg',

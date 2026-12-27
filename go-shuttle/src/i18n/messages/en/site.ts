@@ -27,7 +27,16 @@ const site: typeof de = {
     line2: 'Our service.',
     sub: 'Professional chauffeur rides, airport transfers and tailored mobility solutions.',
     photo: 'Illustrative photo',
-    alt: 'Black saloon with chauffeur',
+    alt: 'Black Audi saloon in front of a night skyline',
+  },
+  scene: {
+    label: 'On the road with GO-SHUTTLE',
+    acts: {
+      light: { title: 'Lights on.', text: 'A flight at four or a late return from a meeting: you name the time, we plan the ride around it.' },
+      rings: { title: 'Composure counts.', text: 'Discreet, well kept and without fuss. That is how we understand chauffeur service.' },
+      seats: { title: 'Your time.', text: 'Take a call, answer emails or close your eyes. We do the driving.' },
+      arrival: { title: 'Arrived.', text: 'Your personal tracking link shows you and your guests where the car is and when it will be there.' },
+    },
   },
   quick: {
     title: 'Your journey',

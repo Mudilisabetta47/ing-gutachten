@@ -32,7 +32,7 @@ test('from booking to completed ride', async ({ browser }) => {
   await admin.getByRole('button', { name: new RegExp(reference) }).click();
   const dialog = admin.getByRole('dialog');
   await dialog.getByLabel('Fahrer').selectOption({ label: 'Test Fahrer' });
-  await dialog.getByLabel('Fahrzeug').selectOption({ label: 'TEST-GS 101 · E-Klasse' });
+  await dialog.getByLabel('Fahrzeug').selectOption({ label: 'TEST-GS 101 · A6' });
   await expect(dialog.getByText('Konflikte')).toBeVisible();
   const acknowledge = dialog.getByRole('checkbox', { name: 'Warnungen zur Kenntnis genommen' });
   if (await acknowledge.isVisible()) await acknowledge.check();

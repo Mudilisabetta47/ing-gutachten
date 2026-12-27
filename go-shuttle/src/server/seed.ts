@@ -23,9 +23,9 @@ import {
 import { encrypt, hashPassword } from './security/crypto';
 
 const classes = [
-  { code: 'economy', name: { de: 'Economy Class', en: 'Economy Class' }, description: { de: 'Solide und komfortabel für Alltagsfahrten und kurze Transfers.', en: 'Comfortable and dependable for everyday rides and short transfers.' }, examples: 'Mercedes-Benz E-Klasse', maxPassengers: 3, maxLuggage: 2, sortOrder: 1 },
-  { code: 'business', name: { de: 'Business Class', en: 'Business Class' }, description: { de: 'Obere Mittelklasse mit Platz zum Arbeiten auf der Fahrt.', en: 'Executive saloon with room to work on the way.' }, examples: 'Mercedes-Benz E-Klasse, BMW 5er, Audi A6', maxPassengers: 3, maxLuggage: 3, sortOrder: 2 },
-  { code: 'first', name: { de: 'First Class', en: 'First Class' }, description: { de: 'Langversion für Gäste, bei denen jeder Eindruck zählt.', en: 'Long-wheelbase saloon for guests where every impression counts.' }, examples: 'Mercedes-Benz S-Klasse, BMW 7er, Audi A8', maxPassengers: 3, maxLuggage: 3, sortOrder: 3 },
+  { code: 'economy', name: { de: 'Economy Class', en: 'Economy Class' }, description: { de: 'Solide und komfortabel für Alltagsfahrten und kurze Transfers.', en: 'Comfortable and dependable for everyday rides and short transfers.' }, examples: 'Audi A4, Mercedes-Benz E-Klasse', maxPassengers: 3, maxLuggage: 2, sortOrder: 1 },
+  { code: 'business', name: { de: 'Business Class', en: 'Business Class' }, description: { de: 'Obere Mittelklasse mit Platz zum Arbeiten auf der Fahrt.', en: 'Executive saloon with room to work on the way.' }, examples: 'Audi A6, BMW 5er, Mercedes-Benz E-Klasse', maxPassengers: 3, maxLuggage: 3, sortOrder: 2 },
+  { code: 'first', name: { de: 'First Class', en: 'First Class' }, description: { de: 'Langversion für Gäste, bei denen jeder Eindruck zählt.', en: 'Long-wheelbase saloon for guests where every impression counts.' }, examples: 'Audi A8, Mercedes-Benz S-Klasse, BMW 7er', maxPassengers: 3, maxLuggage: 3, sortOrder: 3 },
   { code: 'business_van', name: { de: 'Business Van', en: 'Business Van' }, description: { de: 'Für Teams, Familien und viel Gepäck.', en: 'For teams, families and plenty of luggage.' }, examples: 'Mercedes-Benz V-Klasse', maxPassengers: 7, maxLuggage: 7, sortOrder: 4 },
   { code: 'vip_van', name: { de: 'VIP Van', en: 'VIP Van' }, description: { de: 'Konferenzbestuhlung und Sichtschutz für kleine Delegationen.', en: 'Face-to-face seating and privacy for small delegations.' }, examples: 'Mercedes-Benz V-Klasse (gehobene Ausstattung)', maxPassengers: 6, maxLuggage: 6, sortOrder: 5 },
 ];
@@ -109,8 +109,8 @@ export async function seedDemo() {
   const allClasses = await db.select().from(vehicleClasses);
   const classId = (code: string) => allClasses.find((c) => c.code === code)!.id;
   const fleet = [
-    { plate: 'TEST-GS 101', manufacturer: 'Mercedes-Benz', model: 'E-Klasse', seats: 3, luggageCapacity: 3, vehicleClassId: classId('business') },
-    { plate: 'TEST-GS 102', manufacturer: 'Mercedes-Benz', model: 'S-Klasse', seats: 3, luggageCapacity: 3, vehicleClassId: classId('first') },
+    { plate: 'TEST-GS 101', manufacturer: 'Audi', model: 'A6', seats: 3, luggageCapacity: 3, vehicleClassId: classId('business') },
+    { plate: 'TEST-GS 102', manufacturer: 'Audi', model: 'A8', seats: 3, luggageCapacity: 3, vehicleClassId: classId('first') },
     { plate: 'TEST-GS 103', manufacturer: 'Mercedes-Benz', model: 'V-Klasse', seats: 7, luggageCapacity: 7, vehicleClassId: classId('business_van') },
     { plate: 'TEST-GS 104', manufacturer: 'BMW', model: '5er', seats: 3, luggageCapacity: 3, vehicleClassId: classId('business') },
   ];

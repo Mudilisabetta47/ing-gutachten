@@ -10,13 +10,13 @@ import { AddressInput } from '../../booking/address-input';
 import { saveDraft } from '../../booking/draft';
 import { SplitHeading } from '../../motion/reveal';
 import { Icon } from '../../ui/icon';
-import Image from 'next/image';
+import { getImageProps } from 'next/image';
 
 /**
  * Full-bleed photograph (or film). Scrolling turns the edge-to-edge image into
  * a framed picture while the headline drifts upwards.
  */
-export function Hero({ videoUrl, imageUrl }: { videoUrl: string | null; imageUrl: string | null }) {
+export function Hero({ videoUrl, imageUrl, mobileImageUrl }: { videoUrl: string | null; imageUrl: string | null; mobileImageUrl: string | null }) {
   const t = useTranslations('site.hero');
   const ref = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -36,20 +36,21 @@ export function Hero({ videoUrl, imageUrl }: { videoUrl: string | null; imageUrl
       <section ref={ref} className="relative">
         <motion.div className="on-dark relative flex h-[82svh] min-h-[560px] flex-col justify-end overflow-hidden bg-navy-950 text-white lg:h-[calc(100svh-10.5rem)] lg:min-h-[540px]" style={reduced ? undefined : { clipPath }}>
           <motion.div className="absolute inset-0" style={reduced ? undefined : { y: imageY, scale: imageScale }}>
-            <motion.div className="absolute inset-0" initial={reduced ? false : { scale: 1.12 }} animate={{ scale: 1 }} transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1] }}>
+            {/* CSS, so the picture opens before hydration and never for reduced motion. */}
+            <div className="hero-open absolute inset-0">
               {videoUrl ? (
                 <video ref={video} className="size-full object-cover" src={videoUrl} poster={imageUrl ?? undefined} muted loop playsInline preload="metadata" aria-hidden="true" />
               ) : imageUrl ? (
-                <Image src={imageUrl} alt={t('alt')} fill priority sizes="100vw" className="object-cover" />
+                <Photograph src={imageUrl} mobileSrc={mobileImageUrl ?? imageUrl} alt={t('alt')} />
               ) : null}
-            </motion.div>
+            </div>
           </motion.div>
           {/* Legibility shade for type over photography. */}
           <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_top,rgb(10_17_32/0.82),rgb(10_17_32/0.15)_55%,rgb(10_17_32/0.45))]" />
           <motion.div className="wrap relative pb-8 md:pb-10" style={reduced ? undefined : { y: copyY }}>
             <h1 className="display">
-              <SplitHeading as="p" text={t('line1')} immediate delay={0.15} />
-              <SplitHeading as="p" text={t('line2')} immediate delay={0.3} />
+              <SplitHeading as="p" text={t('line1')} immediate blur delay={0.35} />
+              <SplitHeading as="p" text={t('line2')} immediate blur delay={0.5} />
             </h1>
           </motion.div>
           <div className="wrap relative grid gap-6 pb-8 md:grid-cols-[minmax(0,34rem)_1fr] md:items-end md:pb-10">
@@ -62,6 +63,18 @@ export function Hero({ videoUrl, imageUrl }: { videoUrl: string | null; imageUrl
         <QuickBooking />
       </div>
     </div>
+  );
+}
+
+/** Wide crop for desktops, tall crop for phones. */
+function Photograph({ src, mobileSrc, alt }: { src: string; mobileSrc: string; alt: string }) {
+  const { props: wide } = getImageProps({ src, alt, sizes: '100vw', width: 2400, height: 1600 });
+  const { props: tall } = getImageProps({ src: mobileSrc, alt, sizes: '100vw', width: 1200, height: 1600 });
+  return (
+    <picture>
+      <source media="(max-width: 767px)" srcSet={tall.srcSet} sizes="100vw" />
+      <img {...wide} alt={alt} loading="eager" fetchPriority="high" className="size-full object-cover" />
+    </picture>
   );
 }
 

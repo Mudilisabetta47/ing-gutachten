@@ -25,7 +25,16 @@ export default {
     line2: 'Unser Service.',
     sub: 'Professionelle Chauffeurfahrten, Flughafentransfers und individuelle Mobilitätslösungen.',
     photo: 'Symbolfoto',
-    alt: 'Schwarze Limousine mit Chauffeur',
+    alt: 'Schwarze Audi-Limousine vor der Skyline bei Nacht',
+  },
+  scene: {
+    label: 'Unterwegs mit GO-SHUTTLE',
+    acts: {
+      light: { title: 'Licht an.', text: 'Frühflug um vier oder spät zurück vom Termin: Sie nennen die Zeit, wir planen die Fahrt darum.' },
+      rings: { title: 'Haltung zählt.', text: 'Diskret, gepflegt und ohne große Worte. So verstehen wir Chauffeurservice.' },
+      seats: { title: 'Ihre Zeit.', text: 'Telefonieren, E-Mails beantworten oder die Augen schließen. Das Fahren übernehmen wir.' },
+      arrival: { title: 'Angekommen.', text: 'Über Ihren persönlichen Tracking-Link sehen Sie und Ihre Gäste, wo das Fahrzeug ist und wann es eintrifft.' },
+    },
   },
   quick: {
     title: 'Ihre Fahrt',

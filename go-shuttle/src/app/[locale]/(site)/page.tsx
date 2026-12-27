@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Frame } from '@/components/media/frame';
+import { Magnetic, ScrollWindow } from '@/components/motion/effects';
 import { MaskReveal, Parallax } from '@/components/motion/parallax';
 import { Reveal, SplitHeading } from '@/components/motion/reveal';
 import { ContactForm } from '@/components/site/contact-form';
@@ -8,6 +9,7 @@ import { FaqList } from '@/components/site/faq-list';
 import { FleetShowcase } from '@/components/site/fleet-showcase';
 import { Hero } from '@/components/site/home/hero';
 import { Process } from '@/components/site/home/process';
+import { Scene } from '@/components/site/home/scene';
 import { ScrollStatement } from '@/components/site/home/statement';
 import { JsonLd } from '@/components/site/json-ld';
 import { SectionHeading } from '@/components/site/section-heading';
@@ -29,12 +31,17 @@ export default async function HomePage({ params }: { params: Promise<{ locale: '
   const [classes, provider] = await Promise.all([fleetForLocale(locale), getProviderSettings()]);
   const faq = faqs.slice(0, 6).map((f) => [f.q[locale], f.a[locale]] as [string, string]);
   const features = ['booking', 'approval', 'cost', 'billing', 'limits', 'api'] as const;
+  // The scroll story only appears once all of its pictures exist.
+  const acts = (['light', 'rings', 'seats', 'arrival'] as const).flatMap((key) => {
+    const image = media(`scene/${key}.jpg`);
+    return image ? [{ image, mobileImage: media(`scene/${key}-mobile.jpg`) ?? undefined, title: t(`scene.acts.${key}.title`), text: t(`scene.acts.${key}.text`) }] : [];
+  });
 
   return (
     <>
       <JsonLd data={organizationSchema(provider, locale)} />
       <JsonLd data={faqSchema(faq)} />
-      <Hero videoUrl={media('hero.mp4')} imageUrl={media('hero.jpg')} />
+      <Hero videoUrl={media('hero.mp4')} imageUrl={media('hero.jpg')} mobileImageUrl={media('hero-mobile.jpg')} />
 
       <section className="section">
         <div className="wrap">
@@ -50,7 +57,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: '
         </div>
       </section>
 
-      <section id="fleet" className="pb-24 md:pb-40">
+      {acts.length === 4 && <Scene acts={acts} label={t('scene.label')} cta={t('nav.book')} note={t('hero.photo')} />}
+
+      <section id="fleet" className="section !pb-24 md:!pb-40">
         <div className="wrap">
           <SectionHeading title={t('fleet.title')} text={t('fleet.text')} />
         </div>
@@ -68,6 +77,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: '
         </div>
       </section>
 
+      <ScrollWindow>
       <section className="on-dark relative bg-navy-950 text-white">
         <Parallax amount={14} className="h-[88svh] min-h-[520px]">
           <Frame src={media('band.jpg', 'airport.jpg')} alt={t('band.alt')} label="Airport" className="size-full" />
@@ -93,6 +103,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: '
           </div>
         </div>
       </section>
+      </ScrollWindow>
 
       <section className="section">
         <div className="wrap">
@@ -126,9 +137,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: '
             ))}
           </dl>
           <div className="mt-10 flex flex-wrap items-center gap-8">
-            <Link href="/auth/register-business" className="btn btn-primary">
-              {t('business.cta')}
-            </Link>
+            <Magnetic>
+              <Link href="/auth/register-business" className="btn btn-primary">
+                {t('business.cta')}
+              </Link>
+            </Magnetic>
             <Link href="/business-travel" className="link-arrow">
               {t('business.learn')} <Icon name="arrow" size={18} />
             </Link>

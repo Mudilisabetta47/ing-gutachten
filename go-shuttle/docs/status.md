@@ -48,10 +48,10 @@ ohne Test gegen den echten Dienst · ⛔ nicht umgesetzt · 📎 benötigt Zulie
 - **53 Unit- und Integrationstests** (`npm test`): Preisberechnung, Feiertage, Buchung, Webhooks,
   Stornierung, Rechnungen, Freigaben, Kreditlimit, Mandantentrennung, Konflikte, gleichzeitige
   Zuweisung, Prüfregeln, Statusfolge, Tracking-Berechtigungen, Dokumente, Outbox, CSV.
-- **31 Browsertests** (`npm run test:e2e`): komplette Fahrt (Gastbuchung → 2FA-Anmeldung → Zuweisung →
+- **33 Browsertests** (`npm run test:e2e`): komplette Fahrt (Gastbuchung → 2FA-Anmeldung → Zuweisung →
   Fahrer mit Standort und Unterschrift → Kunden-Tracking), Firmenfreigabe und Partner-API,
   Zugriffsschutz, CSRF, Rate Limit, axe-Prüfung von 15 öffentlichen Seiten, Mobilansicht,
-  Aufdecken der maskierten Fotos.
+  Aufdecken der maskierten Fotos, Scroll-Szene (auch reduzierte Bewegung und Handy).
 - Nicht automatisiert geprüft: Barrierefreiheit der Portale, Leitstelle und Fahrer-App;
   Screenreader; Safari/Firefox.
 
@@ -66,5 +66,5 @@ ohne Test gegen den echten Dienst · ⛔ nicht umgesetzt · 📎 benötigt Zulie
 | 5 Portale | Konto, Firma, Partner-API | Browsertests |
 | 6 Leitstelle | Dashboard bis Audit-Log | Integrations- und Browsertests |
 | 7–8 Fahrer, Tracking | PWA, Tracking, Worker | Browsertest der kompletten Fahrt |
-| 9 Sicherheit, Tests | 84 Tests; dabei 5 Fehler gefunden und behoben | siehe oben |
+| 9 Sicherheit, Tests | 86 Tests; dabei 5 Fehler gefunden und behoben | siehe oben |
 | 10 Deployment | Docker Compose, Backup, Doku | Image gebaut, Stack gestartet, Backup wiederhergestellt |

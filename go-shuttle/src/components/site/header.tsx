@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
+import { Magnetic } from '../motion/effects';
 import { Logo } from '../brand/logo';
 import { Icon } from '../ui/icon';
 import { LanguageSwitcher } from './language-switcher';
@@ -70,9 +71,11 @@ export function Header({ accountHref }: { accountHref: '/account' | '/business' 
           <Link href={accountHref ?? '/auth/login'} className={`hidden text-[0.95rem] md:block ${light ? 'text-navy-900' : 'text-white'}`}>
             {account}
           </Link>
-          <Link href="/booking" className={`btn btn-sm !px-4 sm:!px-5 ${light ? 'btn-primary' : 'btn-light'}`}>
-            {t('book')}
-          </Link>
+          <Magnetic>
+            <Link href="/booking" className={`btn btn-sm !px-4 sm:!px-5 ${light ? 'btn-primary' : 'btn-light'}`}>
+              {t('book')}
+            </Link>
+          </Magnetic>
           <button type="button" className={`relative z-10 -mr-2 grid size-11 place-items-center xl:hidden ${light ? 'text-navy-900' : 'text-white'}`} aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen((v) => !v)}>
             <span className="sr-only">{t('menu')}</span>
             <Icon name={open ? 'close' : 'menu'} size={24} />

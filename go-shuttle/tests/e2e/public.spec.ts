@@ -30,7 +30,8 @@ for (const path of PAGES) {
 for (const path of ['/', '/fleet', '/services/chauffeurservice']) {
   test(`masked photographs on ${path} are uncovered when scrolled to`, async ({ page }) => {
     await page.goto(path);
-    const masks = page.locator('[data-mask]');
+    // The scroll story keeps a second, hidden set of its pictures for small screens.
+    const masks = page.locator('[data-mask]').filter({ visible: true });
     const count = await masks.count();
     expect(count).toBeGreaterThan(0);
     for (let i = 0; i < count; i++) {
@@ -39,6 +40,30 @@ for (const path of ['/', '/fleet', '/services/chauffeurservice']) {
     }
   });
 }
+
+test('the scroll story hands over from act to act', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const scene = page.locator('[data-scene]');
+  const last = scene.locator('[data-text]').last();
+  await expect(last).toHaveCSS('opacity', '0');
+  await scene.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight));
+  await expect(last).toHaveCSS('opacity', '1');
+  await expect(page.locator('html')).toHaveAttribute('data-immersive', 'true');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('html')).not.toHaveAttribute('data-immersive', 'true');
+});
+
+test('reduced motion and small screens get the story without pinning', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('[data-scene]')).toBeHidden();
+  await expect(page.locator('[data-scene-stack] h2')).toHaveCount(4);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.locator('[data-scene]')).toBeHidden();
+  await expect(page.locator('[data-scene-stack] h2').first()).toBeVisible();
+});
 
 test('SEO basics: canonical, alternates, structured data and sitemap', async ({ page, request }) => {
   await page.goto('/chauffeurservice/bremen');
