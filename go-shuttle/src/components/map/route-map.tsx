@@ -1,6 +1,7 @@
 'use client';
 
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/components/motion/use-reduced-motion';
 import { useEffect, useRef } from 'react';
 import { cities } from '@/content/locations';
 import { GERMANY_BORDER } from '@/shared/germany';

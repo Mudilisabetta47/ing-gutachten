@@ -2,7 +2,7 @@ import { desc, eq } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { Empty, PageTitle, Panel, TableWrap } from '@/components/app/ui';
 import { MarkPaidButton, StatementButton } from '@/components/ops/misc-actions';
-import { statusTone } from '@/components/ui/status-badge';
+import { statusTone } from '@/shared/status-tone';
 import { requirePage } from '@/server/auth/guard';
 import { getDb } from '@/server/db';
 import { companies, invoices } from '@/server/db/schema';

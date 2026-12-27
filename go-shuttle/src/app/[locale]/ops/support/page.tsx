@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { Empty, PageTitle, Panel } from '@/components/app/ui';
 import { TicketReply } from '@/components/ops/misc-actions';
-import { statusTone } from '@/components/ui/status-badge';
+import { statusTone } from '@/shared/status-tone';
 import { Link } from '@/i18n/navigation';
 import { requirePage } from '@/server/auth/guard';
 import { allTickets, ticketThread } from '@/server/support/service';

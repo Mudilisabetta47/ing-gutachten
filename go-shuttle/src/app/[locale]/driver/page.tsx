@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { ShiftClock } from '@/components/driver/duty-forms';
-import { statusTone } from '@/components/ui/status-badge';
+import { statusTone } from '@/shared/status-tone';
 import { Link } from '@/i18n/navigation';
 import { requirePage } from '@/server/auth/guard';
 import { getDb } from '@/server/db';

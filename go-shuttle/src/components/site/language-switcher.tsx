@@ -34,7 +34,7 @@ export function LanguageSwitcher({ light }: { light?: boolean }) {
           lang={l}
           aria-label={localeNames[l]}
           aria-pressed={l === locale}
-          className={`uppercase transition-opacity ${light ? 'text-white' : 'text-navy-900'} ${l === locale ? 'underline underline-offset-4' : 'opacity-55 hover:opacity-100'}`}
+          className={`uppercase transition-opacity ${light ? 'text-white' : 'text-navy-900'} ${l === locale ? 'underline underline-offset-4' : 'opacity-75 hover:opacity-100'}`}
           onClick={() => {
             const target = { pathname, params: translateParams(params, locale, l) };
             const search = window.location.search;

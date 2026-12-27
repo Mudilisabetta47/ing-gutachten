@@ -1,6 +1,7 @@
 'use client';
 
-import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useInView } from 'motion/react';
+import { useReducedMotion } from '@/components/motion/use-reduced-motion';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from '@/i18n/navigation';
@@ -61,7 +62,9 @@ function Entry({ item, index, active, onActive }: { item: FleetClass; index: num
     if (inView) onActive(index);
   }, [inView, index, onActive]);
   return (
-    <li ref={ref} className={`flex min-h-[70vh] flex-col justify-center transition-opacity duration-700 ${active ? 'opacity-100' : 'opacity-35'}`}>
+    <li ref={ref} className="relative flex min-h-[70vh] flex-col justify-center pl-6">
+      {/* A rule marks the current class; text keeps full contrast. */}
+      <span aria-hidden="true" className={`absolute inset-y-[18%] left-0 w-0.5 origin-top bg-royal-500 transition-transform duration-700 ease-out-expo ${active ? 'scale-y-100' : 'scale-y-0'}`} />
       <h3 className="h2">{item.name}</h3>
       <Specs item={item} />
     </li>

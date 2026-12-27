@@ -1,5 +1,6 @@
 /**
- * Time-limited public tracking links: `<rideId>.<hmac>`. Nothing secret is
+ * Time-limited public tracking links: `<rideId>~<hmac>`. (No dot: the locale
+ * proxy treats dotted paths as files.) Nothing secret is
  * stored; rotating a ride's nonce revokes links that were already sent.
  */
 import { desc, eq } from 'drizzle-orm';
@@ -12,7 +13,7 @@ import { hmac, safeEqual } from '../security/crypto';
 type Ride = typeof rides.$inferSelect;
 
 const signature = (ride: Pick<Ride, 'id' | 'trackingNonce'>) => hmac(`track:${ride.id}:${ride.trackingNonce}`);
-export const trackingToken = (ride: Pick<Ride, 'id' | 'trackingNonce'>) => `${ride.id}.${signature(ride)}`;
+export const trackingToken = (ride: Pick<Ride, 'id' | 'trackingNonce'>) => `${ride.id}~${signature(ride)}`;
 export const trackingUrl = (ride: Pick<Ride, 'id' | 'trackingNonce'>, locale: string) => `${env().APP_URL}${locale === 'de' ? '' : `/${locale}`}/track/${trackingToken(ride)}`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,7 +35,7 @@ export type TrackingState = 'invalid' | 'not_yet' | 'expired' | 'ok';
 
 /** Returns only what the holder of the link is allowed to know. */
 export async function trackRide(token: string, now = new Date()) {
-  const [rideId, sig] = token.split('.');
+  const [rideId, sig] = token.split('~');
   if (!rideId || !sig || !UUID.test(rideId)) return { state: 'invalid' as const };
   const db = getDb();
   const [ride] = await db.select().from(rides).where(eq(rides.id, rideId));

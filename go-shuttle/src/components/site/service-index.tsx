@@ -1,6 +1,7 @@
 'use client';
 
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
+import { AnimatePresence, motion, useMotionValue, useSpring } from 'motion/react';
+import { useReducedMotion } from '@/components/motion/use-reduced-motion';
 import Image from 'next/image';
 import { useState, type PointerEvent } from 'react';
 import { Link } from '@/i18n/navigation';

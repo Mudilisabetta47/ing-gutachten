@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { PageTitle, Panel, TableWrap } from '@/components/app/ui';
 import { PriceBreakdown } from '@/components/booking/price-breakdown';
 import { BookingActions } from '@/components/ops/booking-actions';
-import { statusTone } from '@/components/ui/status-badge';
+import { statusTone } from '@/shared/status-tone';
 import { requirePage } from '@/server/auth/guard';
 import { can } from '@/server/auth/permissions';
 import { cancellationTerms } from '@/server/booking/service';

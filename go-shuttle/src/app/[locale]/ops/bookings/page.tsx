@@ -1,7 +1,7 @@
 import { and, desc, eq, ilike, or } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { Empty, PageTitle, Panel, TableWrap } from '@/components/app/ui';
-import { statusTone } from '@/components/ui/status-badge';
+import { statusTone } from '@/shared/status-tone';
 import { Link } from '@/i18n/navigation';
 import { requirePage } from '@/server/auth/guard';
 import { getDb } from '@/server/db';

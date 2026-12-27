@@ -7,7 +7,7 @@ import { formatDateTime, formatTime } from '@/shared/time';
 import { api } from '../api';
 import { Empty, PageTitle, Panel } from '../app/ui';
 import { RouteMap, type MapPoint } from '../map/route-map';
-import { statusTone } from '../ui/status-badge';
+import { statusTone } from '@/shared/status-tone';
 import { Chat } from './chat';
 import { Drawer } from './drawer';
 

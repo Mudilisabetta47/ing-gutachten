@@ -27,7 +27,7 @@ export function Frame({
         <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className="object-cover" style={{ objectPosition: position }} />
       ) : (
         <div aria-hidden="true" className="absolute inset-0 flex items-end justify-between gap-4 p-5 md:p-8">
-          <span className="text-[clamp(1.75rem,4vw,4rem)] font-medium leading-none tracking-[-0.035em] text-white/20">{label ?? 'GO-SHUTTLE'}</span>
+          <span className="text-[clamp(1.75rem,4vw,4rem)] font-medium leading-none tracking-[-0.035em] text-white/45">{label ?? 'GO-SHUTTLE'}</span>
           <span className="mb-1 h-px flex-1 bg-white/15" />
         </div>
       )}

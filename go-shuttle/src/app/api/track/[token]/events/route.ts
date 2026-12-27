@@ -7,5 +7,5 @@ export const dynamic = 'force-dynamic';
 export const GET = route<undefined, { token: string }>({ limit: { name: 'track-events', max: 30, windowSeconds: 60 } }, async ({ req, params }) => {
   const token = params.token.slice(0, 200);
   if ((await trackRide(token)).state !== 'ok') throw notFound();
-  return eventStream([`ride:${token.split('.')[0]}`], req.signal);
+  return eventStream([`ride:${token.split('~')[0]}`], req.signal);
 });

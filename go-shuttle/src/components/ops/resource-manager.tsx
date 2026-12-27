@@ -8,7 +8,7 @@ import { api } from '../api';
 import { Feedback } from '../app/feedback';
 import { useAction } from '../app/use-action';
 import { Empty, Panel, TableWrap } from '../app/ui';
-import { statusTone } from '../ui/status-badge';
+import { statusTone } from '@/shared/status-tone';
 import { DocumentsPanel } from './documents-panel';
 import { Drawer } from './drawer';
 

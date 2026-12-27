@@ -1,6 +1,7 @@
 'use client';
 
-import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { motion, useScroll, useTransform } from 'motion/react';
+import { useReducedMotion } from '@/components/motion/use-reduced-motion';
 import { useRef, type ReactNode } from 'react';
 
 /** The child drifts slower than the page while the window reveals it. */
@@ -25,10 +26,10 @@ export function MaskReveal({ children, className = '', delay = 0 }: { children: 
     <motion.div
       className={className}
       data-reveal
-      initial={reduced ? false : { clipPath: 'inset(100% 0% 0% 0%)' }}
+      initial={{ clipPath: 'inset(100% 0% 0% 0%)' }}
       whileInView={{ clipPath: 'inset(0% 0% 0% 0%)' }}
       viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 1.2, delay, ease: [0.76, 0, 0.24, 1] }}
+      transition={reduced ? { duration: 0 } : { duration: 1.2, delay, ease: [0.76, 0, 0.24, 1] }}
     >
       {children}
     </motion.div>

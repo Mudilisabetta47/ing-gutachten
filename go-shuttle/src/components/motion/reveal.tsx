@@ -1,6 +1,7 @@
 'use client';
 
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/components/motion/use-reduced-motion';
 import type { ReactNode } from 'react';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -22,7 +23,7 @@ export function Reveal({
   const reduced = useReducedMotion();
   const Tag = motion[as];
   return (
-    <Tag className={className} data-reveal initial={reduced ? false : { opacity: 0, y }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 1, delay, ease: EASE }}>
+    <Tag className={className} data-reveal initial={{ opacity: 0, y }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={reduced ? { duration: 0 } : { duration: 1, delay, ease: EASE }}>
       {children}
     </Tag>
   );
@@ -48,14 +49,14 @@ export function SplitHeading({
   return (
     <Tag
       className={className}
-      aria-label={text}
-      initial={reduced ? false : 'hidden'}
+      initial="hidden"
       {...(immediate ? { animate: 'shown' } : { whileInView: 'shown', viewport: { once: true, amount: 0.4 } })}
       transition={{ staggerChildren: 0.045, delayChildren: delay }}
     >
+      <span className="sr-only">{text}</span>
       {words.map((word, i) => (
         <span key={`${word}-${i}`} aria-hidden="true" className="-mb-[0.14em] inline-block overflow-hidden pb-[0.14em] align-bottom">
-          <motion.span className="inline-block" variants={{ hidden: { y: '115%' }, shown: { y: '0%' } }} transition={{ duration: 1.1, ease: EASE }}>
+          <motion.span data-reveal className="inline-block" variants={{ hidden: { y: '115%' }, shown: { y: '0%' } }} transition={reduced ? { duration: 0 } : { duration: 1.1, ease: EASE }}>
             {word}
             {i < words.length - 1 ? '\u00a0' : ''}
           </motion.span>

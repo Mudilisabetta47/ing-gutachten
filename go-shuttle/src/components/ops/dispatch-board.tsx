@@ -9,7 +9,7 @@ import { formatDateTime, formatTime } from '@/shared/time';
 import { api, ApiClientError } from '../api';
 import { Feedback } from '../app/feedback';
 import { PageTitle } from '../app/ui';
-import { statusTone } from '../ui/status-badge';
+import { statusTone } from '@/shared/status-tone';
 import { useErrorMessage } from '../ui/use-error';
 import { Drawer } from './drawer';
 

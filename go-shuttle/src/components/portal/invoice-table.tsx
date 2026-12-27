@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { Empty, TableWrap } from '../app/ui';
-import { statusTone } from '../ui/status-badge';
+import { statusTone } from '@/shared/status-tone';
 import type { invoices } from '@/server/db/schema';
 import { formatMoney } from '@/shared/money';
 import { formatDate } from '@/shared/time';

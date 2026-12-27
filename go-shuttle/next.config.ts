@@ -5,6 +5,9 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The app lives in a sub-directory of a repository that has its own lockfile.
+  turbopack: { root: import.meta.dirname },
+  outputFileTracingRoot: import.meta.dirname,
   reactStrictMode: true,
   // Native / Node-only packages must not be bundled into route handlers.
   serverExternalPackages: ['pg', 'ioredis', 'bullmq', 'pdf-lib', '@pdf-lib/fontkit', 'dejavu-fonts-ttf', 'nodemailer'],
