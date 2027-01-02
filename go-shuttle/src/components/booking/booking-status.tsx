@@ -10,6 +10,7 @@ import { api } from '../api';
 import { Icon } from '../ui/icon';
 import { StatusBadge } from '../ui/status-badge';
 import { useErrorMessage } from '../ui/use-error';
+import { ChangeForm } from './change-form';
 import { saveDraft } from './draft';
 import { PriceBreakdown } from './price-breakdown';
 
@@ -27,6 +28,7 @@ export function BookingStatusView({ view, token, checkout, showAccountHint }: { 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState('');
+  const [changeOpen, setChangeOpen] = useState(false);
 
   const verifying = checkout === 'success' && view.paymentStatus !== 'paid' && view.status === 'pending_payment';
 
@@ -139,6 +141,7 @@ export function BookingStatusView({ view, token, checkout, showAccountHint }: { 
         </dl>
 
         {view.cancellationRequested && <p className="mt-6 border-l-2 border-warn bg-warn/10 p-4 text-warn">{t('cancelRequested')}</p>}
+        {view.changeRequested && <p className="mt-6 border-l-2 border-warn bg-warn/10 p-4 text-warn">{t('changeRequested')}</p>}
         {notice && (
           <p role="status" className="mt-6 border-l-2 border-ok bg-ok/10 p-4 text-ok">
             {notice}
@@ -161,12 +164,29 @@ export function BookingStatusView({ view, token, checkout, showAccountHint }: { 
           >
             {t('repeat')}
           </button>
+          {view.canChange && !changeOpen && (
+            <button type="button" className="btn btn-secondary" onClick={() => { setChangeOpen(true); setCancelOpen(false); }}>
+              {t('change')}
+            </button>
+          )}
           {view.canCancel && !cancelOpen && (
-            <button type="button" className="btn btn-danger" onClick={() => setCancelOpen(true)}>
+            <button type="button" className="btn btn-danger" onClick={() => { setCancelOpen(true); setChangeOpen(false); }}>
               {t('cancel')}
             </button>
           )}
         </div>
+
+        {view.canChange && changeOpen && (
+          <ChangeForm
+            view={view}
+            token={token}
+            onClose={() => setChangeOpen(false)}
+            onDone={(message) => {
+              setChangeOpen(false);
+              setNotice(message);
+            }}
+          />
+        )}
 
         {view.canCancel && cancelOpen && (
           <form
@@ -210,7 +230,7 @@ export function BookingStatusView({ view, token, checkout, showAccountHint }: { 
       <aside className="lg:sticky lg:top-24 lg:self-start">
         <div className="border-t-2 border-navy-900 pt-4">
           <h2 className="mb-3 text-lg font-medium">{view.vehicleClass}</h2>
-          <PriceBreakdown lines={view.lines} grossCents={view.grossCents} netCents={view.netCents} vatCents={view.vatCents} vatRate={view.vatRatePercent} />
+          <PriceBreakdown lines={view.lines} grossCents={view.grossCents} netCents={view.netCents} vatCents={view.vatCents} vatRate={view.vatRatePercent} voucherCents={view.voucherCents} />
           {view.invoices.length > 0 && (
             <ul className="mt-6 space-y-2 border-t border-line pt-4">
               {view.invoices.map((inv) => (

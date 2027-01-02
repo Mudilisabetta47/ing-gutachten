@@ -29,6 +29,22 @@ export const quoteRequestSchema = z.object({
 export type QuoteRequestInput = z.input<typeof quoteRequestSchema>;
 export type QuoteRequest = z.output<typeof quoteRequestSchema>;
 
+/** A wished change to a booked ride; the trip type stays the same. */
+export const changeSchema = z.object({
+  pickup: geoPointSchema,
+  dropoff: geoPointSchema.nullable(),
+  stops: z.array(geoPointSchema).max(5).default([]),
+  pickupAt: localDateTime,
+  returnAt: localDateTime.nullable().default(null),
+  durationHours: z.number().int().min(1).max(24).nullable().default(null),
+  passengers: z.number().int().min(1).max(60),
+  luggage: z.number().int().min(0).max(80),
+  flightNumber: z.string().trim().max(12).regex(/^[A-Za-z0-9 ]*$/).nullable().default(null),
+  wishes: z.string().trim().max(1000).nullable().default(null),
+  message: z.string().trim().max(500).default(''),
+});
+export type ChangeInput = z.output<typeof changeSchema>;
+
 export const billingAddressSchema = z.object({
   company: z.string().trim().max(160).optional(),
   name: z.string().trim().max(160).optional(),

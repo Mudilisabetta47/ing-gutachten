@@ -29,7 +29,7 @@ import type { Actor } from './context';
  * Never trust client coordinates: addresses are resolved again through the
  * provider, so a manipulated request cannot shorten the priced distance.
  */
-async function resolvePoint(point: GeoPoint): Promise<GeoPoint> {
+export async function resolvePoint(point: GeoPoint): Promise<GeoPoint> {
   const provider = mapsProvider();
   if (!provider) return point; // without a provider nothing is priced automatically
   try {
@@ -42,7 +42,7 @@ async function resolvePoint(point: GeoPoint): Promise<GeoPoint> {
   throw badRequest('invalid_address');
 }
 
-export function validateTimes(request: QuoteRequest, now = new Date()) {
+export function validateTimes(request: Pick<QuoteRequest, 'tripType' | 'pickupAt' | 'returnAt' | 'dropoff' | 'durationHours'>, now = new Date()) {
   const pickupAt = berlinToUtc(request.pickupAt);
   if (Number.isNaN(pickupAt.getTime())) throw badRequest('invalid_request');
   if (pickupAt.getTime() < now.getTime()) throw badRequest('past_date');
@@ -84,6 +84,8 @@ type PriceInput = {
   returnRoute: StoredRoute | null;
   serviceAreaOk: boolean;
   companyId: string | null;
+  /** The booking's own discount when re-pricing a change, even if it is used up by now. */
+  keepDiscountId?: string | null;
 };
 
 /** Prices all active classes for a stored route. Used for quoting and re-validation. */
@@ -102,7 +104,12 @@ export async function calculatePrices(input: PriceInput): Promise<{ prices: Clas
     loadCode(request.discountCode, companyId),
     db.select().from(regionalRates).where(eq(regionalRates.active, true)),
   ]);
-  const { discount, voucher } = code;
+  let { discount } = code;
+  const { voucher } = code;
+  if (input.keepDiscountId) {
+    const [kept] = await db.select().from(discountCodes).where(eq(discountCodes.id, input.keepDiscountId));
+    if (kept && kept.kind !== 'voucher') discount = { id: kept.id, code: kept.code, kind: kept.kind, value: kept.value, minGrossCents: kept.minGrossCents };
+  }
 
   const pickupAt = new Date(request.pickupAt);
   const legs: Trip['legs'] = [
@@ -141,6 +148,12 @@ export async function calculatePrices(input: PriceInput): Promise<{ prices: Clas
   return { prices: classes.map((c) => priceClass(c, trip, ctx)), discountId: discount?.id ?? null, voucher };
 }
 
+/** A ride that starts or ends in the service area counts as inside it. */
+export async function serviceAreaFor(pickup: GeoPoint, dropoff: GeoPoint | null) {
+  const areas = await getDb().select().from(serviceAreas).where(eq(serviceAreas.active, true));
+  return inServiceArea(pickup, areas) || Boolean(dropoff && inServiceArea(dropoff, areas));
+}
+
 export async function createQuote(request: QuoteRequest, actor: Actor) {
   const { pickupAt, returnAt } = validateTimes(request);
   const provider = mapsProvider();
@@ -160,9 +173,7 @@ export async function createQuote(request: QuoteRequest, actor: Actor) {
     }
   }
 
-  const areas = await getDb().select().from(serviceAreas).where(eq(serviceAreas.active, true));
-  // A ride that starts or ends in the service area counts as inside it.
-  const serviceAreaOk = inServiceArea(pickup, areas) || Boolean(dropoff && inServiceArea(dropoff, areas));
+  const serviceAreaOk = await serviceAreaFor(pickup, dropoff);
 
   const data: QuoteRequestData = {
     tripType: request.tripType,

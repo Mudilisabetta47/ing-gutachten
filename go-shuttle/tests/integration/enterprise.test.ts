@@ -1,14 +1,17 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { adjustPrice, decideAdjustment } from '@/server/booking/adjustments';
+import { decideChange, openChangeRequest, requestChange } from '@/server/booking/changes';
+import { onBehalfOf } from '@/server/booking/context';
 import { guest } from '@/server/booking/context';
 import { createQuote } from '@/server/booking/quote';
 import { cancelByStaff, createBooking } from '@/server/booking/service';
 import { closeDb, getDb } from '@/server/db';
-import { bookings, discountCodes, drivers, invoices, payments, priceAdjustments, regionalRates, rides, vehicleClasses, vehicles } from '@/server/db/schema';
+import { bookings, changeRequests, companies, discountCodes, drivers, invoices, payments, priceAdjustments, regionalRates, rides, vehicleClasses, vehicles } from '@/server/db/schema';
 import { addVehicleSlot, assignRide, checkAssignment, removeVehicleSlot } from '@/server/dispatch/service';
 import { createCheckout } from '@/server/payments/stripe';
 import { advanceRide } from '@/server/rides/service';
+import { changeSchema } from '@/shared/booking-schema';
 import { actorFor, book, bookingInput, deliver, fakeStripe, places, quoteInput, resetDatabase, weekday } from './helpers';
 
 const one = async <T>(q: Promise<T[]>) => (await q)[0]!;
@@ -191,5 +194,65 @@ describe('group transfers', () => {
 
     await removeVehicleSlot(list[1]!.id, admin.actor);
     expect(await ridesOf(booking.id)).toHaveLength(1);
+  });
+});
+
+describe('changes to a booked ride', () => {
+  const change = (booking: typeof bookings.$inferSelect, over: Record<string, unknown>) =>
+    changeSchema.parse({ pickup: booking.pickup, dropoff: booking.dropoff, stops: booking.stops, pickupAt: weekday('10:00'), passengers: 1, luggage: 1, ...over });
+
+  it('applies at once while nothing is paid yet', async () => {
+    const { booking } = await book();
+    const result = await requestChange(booking, change(booking, { dropoff: places.hamburgHbf }), guest());
+    expect(result.outcome).toBe('applied');
+    const after = await reload(booking.id);
+    expect(after.dropoff!.address).toContain('Hamburg');
+    expect(after.grossCents).toBeGreaterThan(booking.grossCents!);
+    expect(after.status).toBe('pending_payment');
+  });
+
+  it('becomes a request once paid, and approval moves the ride and bills the difference', async () => {
+    const admin = await actorFor('admin@test.go-shuttle.invalid');
+    const { booking } = await book();
+    const paid = await confirmByPayment(booking);
+    const result = await requestChange(paid, change(paid, { pickupAt: weekday('15:30'), dropoff: places.hamburgHbf }), guest());
+    expect(result.outcome).toBe('requested');
+    expect((await reload(paid.id)).dropoff!.address).toBe(paid.dropoff!.address);
+    await expect(requestChange(paid, change(paid, {}), guest())).rejects.toMatchObject({ code: 'change_open' });
+
+    const request = (await openChangeRequest(paid.id))!;
+    await decideChange(request.id, { approve: true }, admin.actor, { finance: true });
+    const after = await reload(paid.id);
+    expect(after.dropoff!.address).toContain('Hamburg');
+    expect(after.grossCents).toBe(request.price.grossCents);
+    const [ride] = await ridesOf(paid.id);
+    expect(ride!.pickupAt.toISOString()).toBe(request.data.pickupAt);
+    // The higher price is billed as a supplement to the paid invoice.
+    const all = await getDb().select().from(invoices);
+    expect(all).toHaveLength(2);
+  });
+
+  it('keeps the booking when dispatch declines', async () => {
+    const admin = await actorFor('admin@test.go-shuttle.invalid');
+    const { booking } = await book();
+    const paid = await confirmByPayment(booking);
+    await requestChange(paid, change(paid, { pickupAt: weekday('18:00') }), guest());
+    const request = (await openChangeRequest(paid.id))!;
+    await decideChange(request.id, { approve: false, response: 'Leider belegt.' }, admin.actor, { finance: true });
+    expect((await reload(paid.id)).pickupAt.getTime()).toBe(paid.pickupAt.getTime());
+    const [row] = await getDb().select().from(changeRequests);
+    expect(row!.status).toBe('rejected');
+  });
+});
+
+describe('phone bookings for companies', () => {
+  it('uses the company terms and belongs to the company', async () => {
+    const dispatcher = await actorFor('dispo@test.go-shuttle.invalid');
+    const [company] = await getDb().select().from(companies);
+    const actor = onBehalfOf(dispatcher.actor, company!);
+    const quote = await createQuote(quoteInput(), actor);
+    const { booking } = await createBooking(bookingInput(quote.id, { customerType: 'business', paymentMethod: 'invoice' }), actor, 'ops');
+    expect(booking).toMatchObject({ companyId: company!.id, userId: null, status: 'confirmed', paymentMethod: 'invoice', source: 'ops' });
+    expect(booking.lines.map((l) => l.code)).toContain('company_discount');
   });
 });

@@ -10,11 +10,13 @@ import { companies, costCenters, passengers } from '../db/schema';
 import { stripeConfigured } from '../env';
 
 /** Everything the booking flow needs, scoped to the signed-in customer and company. */
-export async function bookingFlowProps(locale: 'de' | 'en'): Promise<BookingFlowProps> {
+export async function bookingFlowProps(locale: 'de' | 'en', forCompanyId?: string): Promise<BookingFlowProps> {
   let session = await currentSession();
   if (session && needsSecondFactor(session)) session = null;
   const user = session && (session.user.role === 'customer' || session.user.role === 'business') ? session.user : null;
-  const membership = user?.company?.status === 'active' ? user.company : null;
+  // Staff booking for a company see that company's data.
+  const staff = session && (session.user.role === 'admin' || session.user.role === 'dispatcher');
+  const membership = staff && forCompanyId ? { id: forCompanyId, role: 'owner' as const, costCenterId: null } : user?.company?.status === 'active' ? user.company : null;
   const [classes, extras, settings] = await Promise.all([fleetForLocale(locale), getActiveExtras(), getPricingSettings()]);
 
   let company: BookingFlowProps['company'] = null;

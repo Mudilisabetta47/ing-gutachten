@@ -32,6 +32,8 @@ type Quote = {
 export type BookingFlowProps = {
   /** Where to continue after booking. */
   context?: 'public' | 'business' | 'ops';
+  /** Appended to API calls, e.g. when staff book for a company. */
+  apiQuery?: string;
   classes: FleetClass[];
   extras: { code: string; name: string; priceCents: number; maxQuantity: number }[];
   paymentOnline: boolean;
@@ -140,7 +142,7 @@ export function BookingFlow(props: BookingFlowProps) {
 
   const requestQuote = useCallback(
     async (discountCode: string | null = discount) => {
-      const result = await api<Quote>('/api/quotes', {
+      const result = await api<Quote>(`/api/quotes${props.apiQuery ?? ''}`, {
         body: {
           tripType,
           pickup,
@@ -159,7 +161,7 @@ export function BookingFlow(props: BookingFlowProps) {
       setQuote(result);
       return result;
     },
-    [tripType, pickup, dropoff, stops, date, time, returnDate, returnTime, hours, passengers, luggage, extraQty, waiting, discount],
+    [tripType, pickup, dropoff, stops, date, time, returnDate, returnTime, hours, passengers, luggage, extraQty, waiting, discount, props.apiQuery],
   );
 
   const run = async (task: () => Promise<void>) => {
@@ -222,7 +224,7 @@ export function BookingFlow(props: BookingFlowProps) {
   const submit = async (allowDuplicate = false) => {
     setDuplicate(false);
     const needsBilling = !(business && props.company) && street && zip && city;
-    const result = await api<{ reference: string; token: string; checkoutUrl: string | null; bookingId?: string }>('/api/bookings', {
+    const result = await api<{ reference: string; token: string; checkoutUrl: string | null; bookingId?: string }>(`/api/bookings${props.apiQuery ?? ''}`, {
       body: {
         quoteId: quote!.id,
         vehicleClass: classCode,

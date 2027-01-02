@@ -4,6 +4,7 @@ import { getDb } from '../db';
 import { drivers, invoices, rides, users, vehicleClasses, vehicles } from '../db/schema';
 import { stripeConfigured } from '../env';
 import { trackingUrl } from '../tracking';
+import { canChange, openChangeRequest } from './changes';
 import { cancellationTerms, type Booking } from './service';
 
 export async function bookingView(booking: Booking, locale: 'de' | 'en') {
@@ -20,6 +21,7 @@ export async function bookingView(booking: Booking, locale: 'de' | 'en') {
   const terms = await cancellationTerms(booking);
   const invoiceRows = await db.select({ id: invoices.id, number: invoices.number, type: invoices.type }).from(invoices).where(eq(invoices.bookingId, booking.id));
   const started = rideRows.some((r) => !['unassigned', 'assigned', 'accepted', 'cancelled'].includes(r.ride.status));
+  const [changeable, pendingChange] = await Promise.all([canChange(booking), openChangeRequest(booking.id)]);
 
   return {
     reference: booking.reference,
@@ -39,6 +41,16 @@ export async function bookingView(booking: Booking, locale: 'de' | 'en') {
     vehicleClass: vehicleClass?.name[locale] ?? '',
     vehicleClassCode: vehicleClass?.code ?? '',
     lines: booking.lines,
+    voucherCents: booking.voucherCents,
+    canChange: changeable && !pendingChange,
+    changeRequested: Boolean(pendingChange),
+    change: {
+      pickup: booking.pickup,
+      dropoff: booking.dropoff,
+      stops: booking.stops,
+      flightNumber: booking.flightNumber,
+      wishes: booking.wishes,
+    },
     grossCents: booking.grossCents,
     netCents: booking.netCents,
     vatCents: booking.vatCents,

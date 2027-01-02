@@ -4,9 +4,13 @@ import { notFound } from 'next/navigation';
 import { PageTitle, Panel, TableWrap } from '@/components/app/ui';
 import { PriceBreakdown } from '@/components/booking/price-breakdown';
 import { BookingActions } from '@/components/ops/booking-actions';
+import { BookingNotes, ChangeRequestPanel, PriceHistory, type ChangeRow } from '@/components/ops/booking-control';
 import { statusTone } from '@/shared/status-tone';
 import { requirePage } from '@/server/auth/guard';
 import { can } from '@/server/auth/permissions';
+import { adjustmentsFor } from '@/server/booking/adjustments';
+import { openChangeRequest } from '@/server/booking/changes';
+import { bookingNotes } from '@/server/booking/notes';
 import { cancellationTerms } from '@/server/booking/service';
 import { getDb } from '@/server/db';
 import { bookings, companies, drivers, invoices, payments, rides, users, vehicleClasses, vehicles } from '@/server/db/schema';
@@ -29,12 +33,32 @@ export default async function Page({ params }: { params: Promise<{ locale: 'de' 
   if (!row) notFound();
   const { b } = row;
   const finance = can(session.user.role, 'ops.finance');
-  const [rideRows, paymentRows, invoiceRows, terms] = await Promise.all([
+  const [rideRows, paymentRows, invoiceRows, terms, adjustments, change, notes] = await Promise.all([
     db.select({ r: rides, first: users.firstName, last: users.lastName, plate: vehicles.plate }).from(rides).leftJoin(drivers, eq(drivers.id, rides.driverId)).leftJoin(users, eq(users.id, drivers.userId)).leftJoin(vehicles, eq(vehicles.id, rides.vehicleId)).where(eq(rides.bookingId, id)).orderBy(asc(rides.leg)),
     finance ? db.select().from(payments).where(eq(payments.bookingId, id)).orderBy(asc(payments.createdAt)) : Promise.resolve([]),
     finance ? db.select().from(invoices).where(eq(invoices.bookingId, id)) : Promise.resolve([]),
     cancellationTerms(b),
+    adjustmentsFor(id),
+    openChangeRequest(id),
+    bookingNotes(id),
   ]);
+  const tc = await getTranslations('booking.trip');
+  const te = await getTranslations('booking.extras');
+  const party = (p: number, l: number) => `${p} / ${l}`;
+  const journey = (pickup: string, stops: { address: string }[], dropoff: string | null) => [pickup, ...stops.map((s) => s.address), dropoff ?? ''].filter(Boolean).join(' → ');
+  const changeRow: ChangeRow | null = change && {
+    id: change.id,
+    createdAt: change.createdAt.toISOString(),
+    message: change.message,
+    grossCents: change.price.grossCents,
+    rows: [
+      { label: tc('date'), before: formatDateTime(b.pickupAt, locale), after: formatDateTime(change.data.pickupAt, locale) },
+      ...(b.returnAt || change.data.returnAt ? [{ label: tc('returnDate'), before: b.returnAt ? formatDateTime(b.returnAt, locale) : '—', after: change.data.returnAt ? formatDateTime(change.data.returnAt, locale) : '—' }] : []),
+      { label: tc('pickup'), before: journey(b.pickup.address, b.stops, b.dropoff?.address ?? null), after: journey(change.data.pickup.address, change.data.stops, change.data.dropoff?.address ?? null) },
+      { label: `${tc('passengers')} / ${tc('luggage')}`, before: party(b.passengerCount, b.luggageCount), after: party(change.data.passengers, change.data.luggage) },
+      ...(b.flightNumber || change.data.flightNumber ? [{ label: te('flight'), before: b.flightNumber ?? '—', after: change.data.flightNumber ?? '—' }] : []),
+    ],
+  };
   const t = await getTranslations('ops.bookings');
   const c = await getTranslations('common');
   const signature = (value: string | null) => {
@@ -66,6 +90,7 @@ export default async function Page({ params }: { params: Promise<{ locale: 'de' 
       </PageTitle>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
+          {changeRow && <ChangeRequestPanel id={b.id} request={changeRow} currentGrossCents={b.grossCents} />}
           <Panel>
             <dl>
               {info.filter(([, v]) => v).map(([k, v]) => (
@@ -136,9 +161,16 @@ export default async function Page({ params }: { params: Promise<{ locale: 'de' 
         </div>
         <div className="space-y-6">
           <Panel title={row.vehicleClass[locale]}>
-            <PriceBreakdown lines={b.lines} grossCents={b.grossCents} netCents={b.netCents} vatCents={b.vatCents} vatRate={b.vatRatePercent} />
+            <PriceBreakdown lines={b.lines} grossCents={b.grossCents} netCents={b.netCents} vatCents={b.vatCents} vatRate={b.vatRatePercent} voucherCents={b.voucherCents} />
           </Panel>
           <BookingActions id={b.id} status={b.status} paymentStatus={b.paymentStatus} grossCents={b.grossCents} suggestedFeeCents={b.cancellationRequestedAt ? terms.feeCents : 0} canRecordPayment={finance} onlinePayments={stripeConfigured()} />
+          <PriceHistory
+            id={b.id}
+            grossCents={b.grossCents}
+            editable={!['cancelled', 'rejected', 'quote_requested'].includes(b.status)}
+            rows={adjustments.map((a) => ({ id: a.id, kind: a.kind, deltaCents: a.deltaCents, oldGrossCents: a.oldGrossCents, newGrossCents: a.newGrossCents, reason: a.reason, status: a.status, createdAt: a.createdAt.toISOString() }))}
+          />
+          <BookingNotes id={b.id} notes={notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.createdAt.toISOString(), author: [n.firstName, n.lastName].filter(Boolean).join(' ') || '—' }))} />
         </div>
       </div>
     </>

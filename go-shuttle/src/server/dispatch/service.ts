@@ -104,6 +104,11 @@ export async function checkAssignment(rideId: string, driverId: string | null, v
   return assess(await loadContext(rideId, getDb()), driverId, vehicleId);
 }
 
+/** The same check inside a running transaction (after a ride has been moved). */
+export async function findingsFor(rideId: string, driverId: string | null, vehicleId: string | null, db: DbOrTx) {
+  return assess(await loadContext(rideId, db), driverId, vehicleId);
+}
+
 /** Best feasible driver/vehicle pairs: no blockers, then fewest warnings, least empty driving, lightest day. */
 export async function suggestAssignments(rideId: string, limit = 5) {
   const ctx = await loadContext(rideId, getDb());
