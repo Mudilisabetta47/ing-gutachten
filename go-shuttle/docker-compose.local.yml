@@ -9,7 +9,8 @@ name: goshuttle-local
 x-app: &app
   image: goshuttle-local
   environment:
-    DATABASE_URL: postgres://goshuttle:goshuttle@db:5432/goshuttle
+    # No password: the database is only reachable inside this local setup.
+    DATABASE_URL: postgres://goshuttle@db:5432/goshuttle
     REDIS_URL: redis://redis:6379
     APP_URL: http://localhost:3000
     MAPS_PROVIDER: dev
@@ -30,7 +31,11 @@ services:
           node -e "const k=()=>require('crypto').randomBytes(32).toString('base64');console.log('export APP_SECRET='+k()+'\nexport ENCRYPTION_KEY='+k())" > .data/local.env
         fi
         . .data/local.env
+        # One random password for the test accounts, kept on this computer.
+        [ -s .data/demo-password ] || node -e "console.log('Test-'+require('crypto').randomBytes(9).toString('base64url')+'-7')" > .data/demo-password
+        export DEMO_PASSWORD="$$(cat .data/demo-password)"
         npx tsx scripts/migrate.ts && NODE_ENV=development npx tsx scripts/seed.ts --demo
+        echo "Test password: $$DEMO_PASSWORD"
     healthcheck: { disable: true }
     depends_on:
       db: { condition: service_healthy }
@@ -56,9 +61,9 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: goshuttle
-      POSTGRES_PASSWORD: goshuttle
+      POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_DB: goshuttle
-    volumes: ['pgdata:/var/lib/postgresql/data']
+    volumes: ['pgdata-v2:/var/lib/postgresql/data']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U goshuttle']
       interval: 3s
@@ -72,5 +77,5 @@ services:
       retries: 40
 
 volumes:
-  pgdata:
+  pgdata-v2:
   appdata:

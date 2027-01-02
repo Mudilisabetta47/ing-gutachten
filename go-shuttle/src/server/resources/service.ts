@@ -2,7 +2,7 @@ import { and, eq, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { berlinParts, berlinToUtc } from '@/shared/time';
 import type { Field, RefOptions, ResourceMeta, ResourceRow } from '@/shared/resource';
-import { audit } from '../audit';
+import { audit, changes } from '../audit';
 import { can, type Role } from '../auth/permissions';
 import { createUser, issueAuthToken, localePrefix, normalizeEmail } from '../auth/service';
 import { revokeAllSessions } from '../auth/session';
@@ -14,7 +14,8 @@ import { env } from '../env';
 import { ApiError, badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { enqueueNotification } from '../notifications/outbox';
 import { invalidate } from '../redis';
-import { decrypt, encrypt } from '../security/crypto';
+import { decrypt, encrypt, randomToken } from '../security/crypto';
+import { fleetPhotoUrl } from '../content/media';
 import { resources, type Resource } from './registry';
 
 export function resourceFor(name: string, role: Role, mode: 'read' | 'write'): Resource {
@@ -27,7 +28,7 @@ export function resourceFor(name: string, role: Role, mode: 'read' | 'write'): R
 export const resourceMeta = (name: string, role: Role): ResourceMeta => {
   const r = resourceFor(name, role, 'read');
   const writable = can(role, r.write);
-  return { name, fields: r.fields, canCreate: writable && r.canCreate !== false, canDelete: writable && r.canDelete !== false, canEdit: writable, documents: r.documents };
+  return { name, fields: r.fields, canCreate: writable && r.canCreate !== false, canDelete: writable && r.canDelete !== false, canEdit: writable, documents: r.documents, photo: r.photo };
 };
 
 /** Zod schema derived from the field list. Empty input means "no value". */
@@ -108,7 +109,33 @@ function present(resource: Resource, row: Record<string, unknown>): ResourceRow 
       }
     } else out[f.name] = value ?? null;
   }
+  if (resource.photo) out.photoUrl = fleetPhotoUrl(row as { id: string; code: string; imageKey: string | null });
   return out as ResourceRow;
+}
+
+const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const randomCode = () => {
+  const chars = [...randomToken(16)].map((c) => CODE_ALPHABET[c.charCodeAt(0) % CODE_ALPHABET.length]).join('');
+  return `GS-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+};
+
+/** Vouchers carry a credit; other codes a percentage or amount. Codes are stored in capitals. */
+function prepareCode(data: Record<string, unknown>, mode: 'create' | 'update', before: Record<string, unknown> | null) {
+  if (typeof data.code === 'string') data.code = data.code.trim().toUpperCase();
+  const kind = (data.kind ?? before?.kind) as string;
+  if (mode === 'create') {
+    if (!data.code) data.code = randomCode();
+    if (kind === 'voucher') {
+      const credit = Number(data.balanceCents ?? data.value ?? 0);
+      if (!(credit > 0)) throw badRequest('voucher_credit_required');
+      data.balanceCents = credit;
+      data.value = credit;
+    } else {
+      if (!(Number(data.value) > 0)) throw badRequest('invalid_request');
+      data.balanceCents = null;
+    }
+  }
+  if (kind === 'percent' && data.value != null && Number(data.value) > 100) throw badRequest('invalid_request');
 }
 
 export async function listResource(name: string, role: Role): Promise<ResourceRow[]> {
@@ -160,6 +187,7 @@ export async function createResource(name: string, body: unknown, actor: Actor) 
   if (resource.canCreate === false) throw forbidden();
   const data = toColumns(resource, schemaFor(resource, 'create').parse(body));
   assertOrder(data);
+  if (name === 'discountCodes') prepareCode(data, 'create', null);
   const db = getDb();
   try {
     let id: string;
@@ -186,12 +214,25 @@ export async function createResource(name: string, body: unknown, actor: Actor) 
   }
 }
 
+/** The stored row before a change, for the change log. */
+async function currentValues(name: string, resource: Resource, id: string): Promise<Record<string, unknown> | null> {
+  const db = getDb();
+  if (name === 'drivers') {
+    const [row] = await db.select({ d: drivers, firstName: users.firstName, lastName: users.lastName, phone: users.phone }).from(drivers).innerJoin(users, eq(users.id, drivers.userId)).where(eq(drivers.id, id));
+    return row ? { ...row.d, firstName: row.firstName, lastName: row.lastName, phone: row.phone } : null;
+  }
+  const [row] = (await db.select().from(resource.table as typeof vehicles).where(eq(resource.id, id))) as Record<string, unknown>[];
+  return row ?? null;
+}
+
 export async function updateResource(name: string, id: string, body: unknown, actor: Actor) {
   const resource = resourceFor(name, actor.role as Role, 'write');
   const data = toColumns(resource, schemaFor(resource, 'update').parse(body));
   assertOrder(data);
   if (name !== 'holidays' && !/^[0-9a-f-]{36}$/i.test(id)) throw notFound();
   const db = getDb();
+  const before = await currentValues(name, resource, id);
+  if (name === 'discountCodes') prepareCode(data, 'update', before);
   try {
     if (name === 'companies') {
       await updateCompanyByStaff(id, data as Partial<typeof companies.$inferInsert>, actor);
@@ -215,7 +256,7 @@ export async function updateResource(name: string, id: string, body: unknown, ac
       if (!row) throw notFound();
       if (name === 'staff' && (data.active === false || data.role)) await revokeAllSessions(id);
     }
-    await audit({ actorUserId: actor.userId, action: `${name}.updated`, entity: name, entityId: id, data, ip: actor.ip });
+    await audit({ actorUserId: actor.userId, action: `${name}.updated`, entity: name, entityId: id, data: { changes: changes(before, data) }, ip: actor.ip });
     await invalidate('vehicle-classes');
   } catch (error) {
     if (error instanceof ApiError) throw error;

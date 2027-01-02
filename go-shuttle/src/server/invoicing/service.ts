@@ -67,10 +67,18 @@ async function insertInvoice(tx: DbOrTx, values: Omit<typeof invoices.$inferInse
   return invoice!;
 }
 
+/** The original invoice of a booking (supplements carry a related invoice). */
+export async function originalInvoice(bookingId: string, tx: DbOrTx = getDb()): Promise<Invoice | null> {
+  const [own] = await tx.select().from(invoices).where(and(eq(invoices.bookingId, bookingId), eq(invoices.type, 'invoice'), isNull(invoices.relatedInvoiceId)));
+  if (own) return own;
+  const [statement] = await tx.select().from(invoices).where(and(eq(invoices.type, 'statement'), sql`${invoices.bookingIds} @> jsonb_build_array(${bookingId}::text)`));
+  return statement ?? null;
+}
+
 /** One invoice per booking; calling it again returns the existing one. */
 export async function invoiceBooking(booking: Booking, opts: { paid: boolean }, tx: DbOrTx = getDb()): Promise<Invoice | null> {
   if (booking.grossCents == null) return null;
-  const [existing] = await tx.select().from(invoices).where(and(eq(invoices.bookingId, booking.id), eq(invoices.type, 'invoice')));
+  const existing = await originalInvoice(booking.id, tx);
   if (existing) return existing;
   const [company] = booking.companyId ? await tx.select().from(companies).where(eq(companies.id, booking.companyId)) : [];
   const issuedAt = new Date();
@@ -86,6 +94,7 @@ export async function invoiceBooking(booking: Booking, opts: { paid: boolean }, 
     netCents: booking.netCents!,
     vatCents: booking.vatCents!,
     grossCents: booking.grossCents,
+    paidByVoucherCents: booking.voucherCents,
     locale: booking.locale,
     issuedAt,
     dueAt: opts.paid ? null : new Date(issuedAt.getTime() + (company?.paymentTermsDays ?? 14) * 86_400_000),
@@ -93,15 +102,15 @@ export async function invoiceBooking(booking: Booking, opts: { paid: boolean }, 
   });
 }
 
-/** Reverses (part of) an invoice when a paid or invoiced ride is cancelled. */
-export async function creditNote(original: Invoice, grossCents: number, tx: DbOrTx) {
+/** Reverses (part of) an invoice when a paid or invoiced ride is cancelled or reduced. */
+export async function creditNote(original: Invoice, grossCents: number, tx: DbOrTx, bookingId: string | null = original.bookingId) {
   const rate = original.lines[0]?.vatRatePercent ?? 19;
   const { netCents, vatCents } = splitGross(grossCents, rate);
   return insertInvoice(tx, {
     type: 'credit_note',
     status: 'issued',
-    bookingId: original.bookingId,
-    bookingIds: original.bookingIds,
+    bookingId,
+    bookingIds: bookingId ? [bookingId] : original.bookingIds,
     companyId: original.companyId,
     userId: original.userId,
     relatedInvoiceId: original.id,
@@ -112,6 +121,31 @@ export async function creditNote(original: Invoice, grossCents: number, tx: DbOr
     grossCents: -grossCents,
     locale: original.locale,
     issuedAt: new Date(),
+  });
+}
+
+/** Bills a later surcharge (waiting time, price correction) on its own invoice. */
+export async function supplementInvoice(original: Invoice, booking: Booking, grossCents: number, reason: string, tx: DbOrTx) {
+  const rate = booking.vatRatePercent ?? 19;
+  const { netCents, vatCents } = splitGross(grossCents, rate);
+  const [company] = booking.companyId ? await tx.select().from(companies).where(eq(companies.id, booking.companyId)) : [];
+  const issuedAt = new Date();
+  return insertInvoice(tx, {
+    type: 'invoice',
+    status: 'issued',
+    bookingId: booking.id,
+    bookingIds: [booking.id],
+    companyId: booking.companyId,
+    userId: booking.userId,
+    relatedInvoiceId: original.id,
+    recipient: original.recipient,
+    lines: [{ description: `${booking.locale === 'de' ? 'Nachberechnung' : 'Supplement'} ${booking.reference}: ${reason}`, quantity: 1, unitNetCents: netCents, netCents, vatRatePercent: rate }],
+    netCents,
+    vatCents,
+    grossCents,
+    locale: original.locale,
+    issuedAt,
+    dueAt: new Date(issuedAt.getTime() + (company?.paymentTermsDays ?? 14) * 86_400_000),
   });
 }
 
@@ -143,15 +177,18 @@ export async function createMonthlyStatement(companyId: string, month: string /*
       )
       .orderBy(bookings.pickupAt);
 
-    const billable = rides.filter((b) => (b.status === 'completed' ? (b.grossCents ?? 0) > 0 : (b.cancellationFeeCents ?? 0) > 0));
+    // For a cancelled ride, voucher credit already used towards the fee is not billed again.
+    const fee = (b: Booking) => Math.max(0, (b.cancellationFeeCents ?? 0) - b.voucherCents);
+    const billable = rides.filter((b) => (b.status === 'completed' ? (b.grossCents ?? 0) > 0 : fee(b) > 0));
     if (!billable.length) return null;
 
     const lines = billable.map((b): InvoiceLine => {
       if (b.status === 'completed') return bookingLine(b, 'de');
-      const { netCents } = splitGross(b.cancellationFeeCents!, b.vatRatePercent ?? 19);
+      const { netCents } = splitGross(fee(b), b.vatRatePercent ?? 19);
       return { description: `Stornogebühr ${b.reference}, ${formatDate(b.pickupAt, 'de')}`, quantity: 1, unitNetCents: netCents, netCents, vatRatePercent: b.vatRatePercent ?? 19 };
     });
-    const grossCents = billable.reduce((sum, b) => sum + (b.status === 'completed' ? b.grossCents! : b.cancellationFeeCents!), 0);
+    const grossCents = billable.reduce((sum, b) => sum + (b.status === 'completed' ? b.grossCents! : fee(b)), 0);
+    const paidByVoucherCents = billable.reduce((sum, b) => sum + (b.status === 'completed' ? b.voucherCents : 0), 0);
     const netCents = lines.reduce((sum, x) => sum + x.netCents, 0);
     const issuedAt = new Date();
     return insertInvoice(
@@ -168,6 +205,7 @@ export async function createMonthlyStatement(companyId: string, month: string /*
         netCents,
         vatCents: grossCents - netCents,
         grossCents,
+        paidByVoucherCents,
         locale: 'de',
         issuedAt,
         dueAt: new Date(issuedAt.getTime() + company.paymentTermsDays * 86_400_000),

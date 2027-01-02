@@ -38,6 +38,12 @@ export function RideControls({ rideId, status, odometer, waitingMinutes }: { rid
   const [error, setError] = useState('');
   const [km, setKm] = useState('');
   const [waiting, setWaiting] = useState(String(waitingMinutes || ''));
+  // The server measures waiting time at boarding; show that value for correction.
+  const [measured, setMeasured] = useState(waitingMinutes);
+  if (measured !== waitingMinutes) {
+    setMeasured(waitingMinutes);
+    setWaiting(String(waitingMinutes || ''));
+  }
   const [signature, setSignature] = useState<string | null>(null);
   const [signedBy, setSignedBy] = useState('');
   const [declining, setDeclining] = useState(false);

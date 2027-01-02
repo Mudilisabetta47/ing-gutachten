@@ -20,8 +20,10 @@ afterAll(closeDb);
 describe('quotes', () => {
   it('prices every class on the server', async () => {
     const quote = await createQuote(quoteInput(), guest());
-    expect(quote.prices).toHaveLength(5);
-    expect(quote.prices.every((p) => (p.grossCents ?? 0) > 0)).toBe(true);
+    expect(quote.prices.map((p) => p.code)).toEqual(['business', 'first', 'business_van', 'premium_shuttle', 'group', 'vip_van']);
+    // Group transfers are quoted individually; everything else gets an instant price.
+    expect(quote.prices.filter((p) => p.code !== 'group').every((p) => (p.grossCents ?? 0) > 0)).toBe(true);
+    expect(quote.prices.find((p) => p.code === 'group')).toMatchObject({ grossCents: null, onRequestReason: 'on_request_only' });
   });
 
   it('rejects past pickups and impossible returns', async () => {

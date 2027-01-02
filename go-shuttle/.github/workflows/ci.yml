@@ -7,14 +7,15 @@ jobs:
     services:
       postgres:
         image: postgres:16
-        env: { POSTGRES_USER: goshuttle, POSTGRES_PASSWORD: goshuttle, POSTGRES_DB: goshuttle_test }
+        # Throw-away database inside the CI job; no password needed.
+        env: { POSTGRES_USER: goshuttle, POSTGRES_HOST_AUTH_METHOD: trust, POSTGRES_DB: goshuttle_test }
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U goshuttle" --health-interval 5s --health-retries 20
       redis:
         image: redis:7
         ports: ['6379:6379']
     env:
-      PGPASSWORD: goshuttle
+      DATABASE_URL: postgres://goshuttle@localhost:5432/goshuttle
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

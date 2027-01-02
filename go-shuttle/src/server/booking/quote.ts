@@ -11,6 +11,7 @@ import {
   discountCodes,
   fixedRoutes,
   quotes,
+  regionalRates,
   serviceAreas,
   type ClassPrice,
   type GeoPoint,
@@ -56,8 +57,11 @@ export function validateTimes(request: QuoteRequest, now = new Date()) {
   return { pickupAt, returnAt };
 }
 
-async function loadDiscount(code: string | null, companyId: string | null, now = new Date()): Promise<(Discount & { id: string }) | null> {
-  if (!code) return null;
+export type Voucher = { id: string; code: string; balanceCents: number };
+
+/** A code is either a price reduction or a voucher (a means of payment). */
+async function loadCode(code: string | null, companyId: string | null, now = new Date()): Promise<{ discount: (Discount & { id: string }) | null; voucher: Voucher | null }> {
+  if (!code) return { discount: null, voucher: null };
   const [row] = await getDb()
     .select()
     .from(discountCodes)
@@ -67,9 +71,11 @@ async function loadDiscount(code: string | null, companyId: string | null, now =
     (!row.validFrom || row.validFrom <= now) &&
     (!row.validUntil || row.validUntil >= now) &&
     (row.maxUses == null || row.usedCount < row.maxUses) &&
-    (!row.companyId || row.companyId === companyId);
+    (!row.companyId || row.companyId === companyId) &&
+    (row.kind !== 'voucher' || (row.balanceCents ?? 0) > 0);
   if (!valid) throw badRequest('invalid_discount');
-  return { id: row.id, code: row.code, kind: row.kind, value: row.value, minGrossCents: row.minGrossCents };
+  if (row.kind === 'voucher') return { discount: null, voucher: { id: row.id, code: row.code, balanceCents: row.balanceCents! } };
+  return { discount: { id: row.id, code: row.code, kind: row.kind, value: row.value, minGrossCents: row.minGrossCents }, voucher: null };
 }
 
 type PriceInput = {
@@ -81,10 +87,10 @@ type PriceInput = {
 };
 
 /** Prices all active classes for a stored route. Used for quoting and re-validation. */
-export async function calculatePrices(input: PriceInput): Promise<{ prices: ClassPrice[]; discountId: string | null }> {
+export async function calculatePrices(input: PriceInput): Promise<{ prices: ClassPrice[]; discountId: string | null; voucher: Voucher | null }> {
   const db = getDb();
   const { request, companyId } = input;
-  const [settings, classes, extraRows, airportRows, routeRows, holidayRows, company, rateRows, discount] = await Promise.all([
+  const [settings, classes, extraRows, airportRows, routeRows, holidayRows, company, rateRows, code, regions] = await Promise.all([
     getPricingSettings(),
     getVehicleClasses(),
     getActiveExtras(),
@@ -93,8 +99,10 @@ export async function calculatePrices(input: PriceInput): Promise<{ prices: Clas
     db.select().from(customHolidays),
     companyId ? db.select().from(companies).where(eq(companies.id, companyId)).then((r) => r[0] ?? null) : Promise.resolve(null),
     companyId ? db.select().from(companyRates).where(eq(companyRates.companyId, companyId)) : Promise.resolve([]),
-    loadDiscount(request.discountCode, companyId),
+    loadCode(request.discountCode, companyId),
+    db.select().from(regionalRates).where(eq(regionalRates.active, true)),
   ]);
+  const { discount, voucher } = code;
 
   const pickupAt = new Date(request.pickupAt);
   const legs: Trip['legs'] = [
@@ -127,9 +135,10 @@ export async function calculatePrices(input: PriceInput): Promise<{ prices: Clas
     companyId,
     companyDiscountPercent: company?.status === 'active' ? company.discountPercent : 0,
     companyRates: new Map(rateRows.map((r) => [r.vehicleClassId, r])),
+    regionalRates: regions,
     discount,
   };
-  return { prices: classes.map((c) => priceClass(c, trip, ctx)), discountId: discount?.id ?? null };
+  return { prices: classes.map((c) => priceClass(c, trip, ctx)), discountId: discount?.id ?? null, voucher };
 }
 
 export async function createQuote(request: QuoteRequest, actor: Actor) {
@@ -171,7 +180,7 @@ export async function createQuote(request: QuoteRequest, actor: Actor) {
   };
 
   const companyId = actor.company?.status === 'active' ? actor.company.id : null;
-  const { prices } = await calculatePrices({ request: data, route, returnRoute, serviceAreaOk, companyId });
+  const { prices, voucher } = await calculatePrices({ request: data, route, returnRoute, serviceAreaOk, companyId });
   const settings = await getPricingSettings();
   const [quote] = await getDb()
     .insert(quotes)
@@ -186,7 +195,7 @@ export async function createQuote(request: QuoteRequest, actor: Actor) {
       expiresAt: new Date(Date.now() + settings.quoteValidityMinutes * 60_000),
     })
     .returning();
-  return quote!;
+  return { ...quote!, voucher: voucher ? { code: voucher.code, balanceCents: voucher.balanceCents } : null };
 }
 
 export async function loadValidQuote(id: string, actor: Actor) {

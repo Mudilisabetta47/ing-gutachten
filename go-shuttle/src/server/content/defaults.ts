@@ -49,4 +49,6 @@ export const DEFAULT_PRICING: PricingSettingsData = {
   freeCancellationHours: 24,
   lateCancellationFeePercent: 100,
   quoteValidityMinutes: 30,
+  dayRateHours: 10,
+  waitingBilling: 'review',
 };

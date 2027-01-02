@@ -18,7 +18,10 @@ export type TemplateName =
   | 'booking_cancelled'
   | 'delay_warning'
   | 'document_expiring'
-  | 'company_approved';
+  | 'company_approved'
+  | 'price_adjusted'
+  | 'change_received'
+  | 'change_decided';
 
 type Data = Record<string, unknown>;
 type Content = { subject: string; heading: string; text: string; cta?: { label: string; url: string }; facts?: [string, string][]; sms?: string };
@@ -85,6 +88,12 @@ function content(name: TemplateName, locale: string, d: Data): Content {
       return { subject: l(`Verspätung möglich – ${ref}`, `Possible delay – ${ref}`), heading: l('Ihre Abholung verzögert sich', 'Your pickup is delayed'), text: hello + l(`voraussichtlich um etwa ${s(d, 'minutes')} Minuten. Es tut uns leid.`, `by about ${s(d, 'minutes')} minutes. We are sorry.`), facts: facts(d, locale), cta: track, sms: l(`GO-SHUTTLE ${ref}: Verspätung ca. ${s(d, 'minutes')} Min.`, `GO-SHUTTLE ${ref}: delay approx. ${s(d, 'minutes')} min.`) };
     case 'document_expiring':
       return { subject: `[Leitstelle] ${s(d, 'title')}`, heading: s(d, 'title'), text: s(d, 'body'), cta: d.url ? { label: 'Öffnen', url: s(d, 'url') } : undefined };
+    case 'price_adjusted':
+      return { subject: l(`Preis angepasst – ${ref}`, `Price adjusted – ${ref}`), heading: l('Neuer Gesamtpreis', 'New total'), text: hello + l(`der Preis Ihrer Fahrt wurde angepasst: ${s(d, 'reason')} (${s(d, 'difference')}). Eine Nachberechnung oder Erstattung wird automatisch verrechnet.`, `the price of your ride has been adjusted: ${s(d, 'reason')} (${s(d, 'difference')}). Any supplement or refund is settled automatically.`), facts: facts(d, locale), cta: view };
+    case 'change_received':
+      return { subject: l(`Änderungsanfrage erhalten – ${ref}`, `Change request received – ${ref}`), heading: l('Wir prüfen Ihre Änderung', 'We are checking your change'), text: hello + l('Ihre Änderungswünsche sind bei der Disposition. Bis zur Bestätigung gilt die bisherige Buchung.', 'your changes have reached dispatch. Until we confirm them, the current booking applies.'), facts: facts(d, locale), cta: view };
+    case 'change_decided':
+      return { subject: l(`Änderung ${d.approved ? 'bestätigt' : 'nicht möglich'} – ${ref}`, `Change ${d.approved ? 'confirmed' : 'not possible'} – ${ref}`), heading: d.approved ? l('Ihre Änderung ist bestätigt', 'Your change is confirmed') : l('Änderung nicht möglich', 'Change not possible'), text: hello + (d.approved ? l('die Buchung wurde angepasst.', 'your booking has been updated.') : l('die gewünschte Änderung können wir nicht anbieten. Die bisherige Buchung bleibt bestehen.', 'we cannot offer the requested change. Your current booking remains.')) + (d.response ? `\n\n${s(d, 'response')}` : ''), facts: facts(d, locale), cta: view };
     case 'company_approved':
       return { subject: l('Ihr Firmenkonto ist freigeschaltet', 'Your company account is active'), heading: l('Willkommen', 'Welcome'), text: hello + l(`das Firmenkonto ${s(d, 'company')} ist freigeschaltet.`, `the company account ${s(d, 'company')} is now active.`), cta: { label: l('Zum Firmenportal', 'Open company portal'), url: s(d, 'url') } };
   }

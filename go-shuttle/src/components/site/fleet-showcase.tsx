@@ -17,6 +17,7 @@ export type FleetClass = {
   photo: string | null;
   maxPassengers: number;
   maxLuggage: number;
+  onRequestOnly?: boolean;
 };
 
 function Specs({ item }: { item: FleetClass }) {

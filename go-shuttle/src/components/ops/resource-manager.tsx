@@ -10,6 +10,7 @@ import { useAction } from '../app/use-action';
 import { Empty, Panel, TableWrap } from '../app/ui';
 import { statusTone } from '@/shared/status-tone';
 import { DocumentsPanel } from './documents-panel';
+import { PhotoPanel } from './photo-panel';
 import { Drawer } from './drawer';
 
 type FormValue = string | boolean | { de: string; en: string };
@@ -224,6 +225,7 @@ export function ResourceManager({ meta, rows, refs, extraActions, title }: { met
           </div>
         </form>
         {row && meta.documents && <DocumentsPanel ownerType={meta.documents} ownerId={row.id} />}
+        {row && meta.photo && meta.canEdit && <PhotoPanel classId={row.id} url={(rows.find((r) => r.id === row.id)?.photoUrl as string | null) ?? null} />}
       </Drawer>
     </Panel>
   );

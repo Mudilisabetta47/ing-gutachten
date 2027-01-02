@@ -13,6 +13,7 @@ import {
   drivers,
   extras,
   fixedRoutes,
+  regionalRates,
   serviceAreas,
   shifts,
   timeEntries,
@@ -32,6 +33,8 @@ export type Resource = {
   canCreate?: boolean;
   canDelete?: boolean;
   documents?: 'vehicle' | 'driver';
+  /** Rows carry a photograph that can be uploaded in the admin area. */
+  photo?: boolean;
   where?: ReturnType<typeof sql>;
   /** Server-side values set on every insert. */
   defaults?: Record<string, unknown>;
@@ -154,15 +157,39 @@ export const resources: Record<string, Resource> = {
       { name: 'name', type: 'localized', required: true, table: true },
       { name: 'description', type: 'localized', required: true },
       text('examples'),
-      int('maxPassengers', { required: true, table: true, min: 1, max: 16 }),
-      int('maxLuggage', { required: true, table: true, max: 30 }),
+      int('maxPassengers', { required: true, table: true, min: 1, max: 60 }),
+      int('maxLuggage', { required: true, table: true, max: 80 }),
       money('basePriceCents', { table: true }),
       money('perKmCents', { table: true }),
       money('perHourCents', { table: true }),
+      money('perDayCents', { table: true }),
       money('minFareCents', { table: true }),
       money('deadheadPerKmCents'),
       money('waitingPerMinuteCents'),
+      int('tier', { min: 1, max: 5 }),
       int('sortOrder'),
+      bool('onRequestOnly', { table: true }),
+      bool('active', { table: true }),
+    ],
+    photo: true,
+  },
+  regionalRates: {
+    table: regionalRates,
+    id: regionalRates.id,
+    read: 'ops.pricing',
+    write: 'ops.pricing',
+    orderBy: asc(regionalRates.name),
+    fields: [
+      text('name', { required: true, table: true }),
+      decimal('lat', { required: true, min: -90, max: 90 }),
+      decimal('lng', { required: true, min: -180, max: 180 }),
+      decimal('radiusKm', { required: true, table: true, min: 1, max: 300 }),
+      ref('vehicleClassId', 'vehicleClasses', { required: true, table: true }),
+      money('basePriceCents', { table: true }),
+      money('perKmCents', { table: true }),
+      money('perHourCents', { table: true }),
+      money('perDayCents'),
+      money('minFareCents'),
       bool('active', { table: true }),
     ],
   },
@@ -206,9 +233,12 @@ export const resources: Record<string, Resource> = {
     write: 'ops.pricing',
     orderBy: asc(discountCodes.code),
     fields: [
-      text('code', { required: true, table: true }),
-      select('kind', ['percent', 'amount'], { table: true }),
-      int('value', { required: true, table: true }),
+      // Left empty, a code is generated.
+      text('code', { table: true }),
+      select('kind', ['percent', 'amount', 'voucher'], { table: true }),
+      int('value', { table: true }),
+      money('balanceCents', { table: true }),
+      text('note', { table: true }),
       { name: 'validFrom', type: 'datetime' },
       { name: 'validUntil', type: 'datetime', table: true },
       int('maxUses'),

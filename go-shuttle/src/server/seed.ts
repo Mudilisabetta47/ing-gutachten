@@ -20,15 +20,21 @@ import {
   vehicleClasses,
   vehicles,
 } from './db/schema';
-import { encrypt, hashPassword } from './security/crypto';
+import { encrypt, hashPassword, randomToken } from './security/crypto';
 
-const classes = [
-  { code: 'economy', name: { de: 'Economy Class', en: 'Economy Class' }, description: { de: 'Solide und komfortabel für Alltagsfahrten und kurze Transfers.', en: 'Comfortable and dependable for everyday rides and short transfers.' }, examples: 'Audi A4, Mercedes-Benz E-Klasse', maxPassengers: 3, maxLuggage: 2, sortOrder: 1 },
-  { code: 'business', name: { de: 'Business Class', en: 'Business Class' }, description: { de: 'Obere Mittelklasse mit Platz zum Arbeiten auf der Fahrt.', en: 'Executive saloon with room to work on the way.' }, examples: 'Audi A6, BMW 5er, Mercedes-Benz E-Klasse', maxPassengers: 3, maxLuggage: 3, sortOrder: 2 },
-  { code: 'first', name: { de: 'First Class', en: 'First Class' }, description: { de: 'Langversion für Gäste, bei denen jeder Eindruck zählt.', en: 'Long-wheelbase saloon for guests where every impression counts.' }, examples: 'Audi A8, Mercedes-Benz S-Klasse, BMW 7er', maxPassengers: 3, maxLuggage: 3, sortOrder: 3 },
-  { code: 'business_van', name: { de: 'Business Van', en: 'Business Van' }, description: { de: 'Für Teams, Familien und viel Gepäck.', en: 'For teams, families and plenty of luggage.' }, examples: 'Mercedes-Benz V-Klasse', maxPassengers: 7, maxLuggage: 7, sortOrder: 4 },
-  { code: 'vip_van', name: { de: 'VIP Van', en: 'VIP Van' }, description: { de: 'Konferenzbestuhlung und Sichtschutz für kleine Delegationen.', en: 'Face-to-face seating and privacy for small delegations.' }, examples: 'Mercedes-Benz V-Klasse (gehobene Ausstattung)', maxPassengers: 6, maxLuggage: 6, sortOrder: 5 },
+/** The classes offered at launch; everything about them is editable in the admin area. */
+const classes: (typeof vehicleClasses.$inferInsert)[] = [
+  { code: 'business', name: { de: 'Business Class', en: 'Business Class' }, description: { de: 'Limousine der oberen Mittelklasse mit Platz zum Arbeiten auf der Fahrt.', en: 'Executive saloon with room to work on the way.' }, examples: 'Audi A6, BMW 5er, Mercedes-Benz E-Klasse', maxPassengers: 3, maxLuggage: 3, sortOrder: 1, tier: 2 },
+  { code: 'first', name: { de: 'First Class', en: 'First Class' }, description: { de: 'Oberklasse-Limousine mit viel Beinfreiheit – für Gäste, bei denen jeder Eindruck zählt.', en: 'Flagship saloon with generous legroom, for guests where every impression counts.' }, examples: 'Audi A8, Mercedes-Benz S-Klasse, BMW 7er', maxPassengers: 3, maxLuggage: 3, sortOrder: 2, tier: 4 },
+  { code: 'business_van', name: { de: 'Business Van', en: 'Business Van' }, description: { de: 'Geräumiger Van für Teams, Familien und viel Gepäck.', en: 'Spacious van for teams, families and plenty of luggage.' }, examples: 'Mercedes-Benz V-Klasse', maxPassengers: 7, maxLuggage: 7, sortOrder: 3, tier: 2 },
+  { code: 'premium_shuttle', name: { de: 'Premium Shuttle', en: 'Premium shuttle' }, description: { de: 'Komfort-Shuttle für bis zu acht Fahrgäste – zwischen Flughafen, Hotel und Veranstaltungsort.', en: 'Comfort shuttle for up to eight passengers between airport, hotel and venue.' }, examples: '', maxPassengers: 8, maxLuggage: 8, sortOrder: 4, tier: 2 },
+  { code: 'group', name: { de: 'Gruppentransfer', en: 'Group transfer' }, description: { de: 'Für größere Gruppen planen wir mehrere Fahrzeuge oder Kleinbusse – Sie erhalten ein festes Angebot.', en: 'For larger groups we plan several vehicles or minibuses and send you a fixed quote.' }, examples: '', maxPassengers: 60, maxLuggage: 80, sortOrder: 5, tier: 2, onRequestOnly: true },
+  { code: 'vip_van', name: { de: 'VIP & Event', en: 'VIP & events' }, description: { de: 'Gehobene Ausstattung und Sichtschutz für VIP-Gäste, Delegationen und Veranstaltungen.', en: 'Upgraded interior and privacy glazing for VIP guests, delegations and events.' }, examples: 'Mercedes-Benz V-Klasse (gehobene Ausstattung)', maxPassengers: 6, maxLuggage: 6, sortOrder: 6, tier: 4 },
+  { code: 'economy', name: { de: 'Economy Class', en: 'Economy Class' }, description: { de: 'Solide und komfortabel für Alltagsfahrten und kurze Transfers.', en: 'Comfortable and dependable for everyday rides and short transfers.' }, examples: 'Audi A4, Mercedes-Benz E-Klasse', maxPassengers: 3, maxLuggage: 2, sortOrder: 7, tier: 1, active: false },
 ];
+
+/** Demo tariffs: surcharges stay off, a round trip gets a small reduction. */
+const DEMO_PRICING = { ...DEFAULT_PRICING, returnDiscountPercent: 5, minLeadTimeMinutes: 120 };
 
 export async function seedBase() {
   const db = getDb();
@@ -68,18 +74,23 @@ export async function seedBase() {
 /** Obviously fictitious TEST data for development and automated tests. */
 export async function seedDemo() {
   const db = getDb();
-  const rates: Record<string, [number, number, number, number, number, number]> = {
-    // base, per km, per hour, minimum, deadhead/km, waiting/min (cents) – TEST VALUES
-    economy: [800, 190, 4500, 2900, 60, 60],
-    business: [1200, 230, 5500, 4500, 80, 70],
-    first: [2500, 340, 9500, 8900, 120, 120],
-    business_van: [1500, 260, 6500, 5500, 90, 80],
-    vip_van: [2500, 310, 8500, 7900, 110, 100],
+  // Demo environments show exactly the current class catalogue.
+  for (const { code, ...values } of classes) {
+    await db.update(vehicleClasses).set({ onRequestOnly: false, active: true, ...values }).where(sql`${vehicleClasses.code} = ${code}`);
+  }
+  const rates: Record<string, [number, number, number, number, number, number, number]> = {
+    // base, per km, per hour, per day, minimum, deadhead/km, waiting/min (cents) – TEST VALUES
+    economy: [800, 190, 4500, 38000, 2900, 60, 60],
+    business: [1200, 230, 5500, 46000, 4500, 80, 70],
+    first: [2500, 340, 9500, 79000, 8900, 120, 120],
+    business_van: [1500, 260, 6500, 54000, 5500, 90, 80],
+    premium_shuttle: [1800, 290, 7000, 58000, 6500, 100, 90],
+    vip_van: [2500, 310, 8500, 71000, 7900, 110, 100],
   };
-  for (const [code, [base, km, hour, min, deadhead, wait]] of Object.entries(rates)) {
+  for (const [code, [base, km, hour, day, min, deadhead, wait]] of Object.entries(rates)) {
     await db
       .update(vehicleClasses)
-      .set({ basePriceCents: base, perKmCents: km, perHourCents: hour, minFareCents: min, deadheadPerKmCents: deadhead, waitingPerMinuteCents: wait })
+      .set({ basePriceCents: base, perKmCents: km, perHourCents: hour, perDayCents: day, minFareCents: min, deadheadPerKmCents: deadhead, waitingPerMinuteCents: wait })
       .where(sql`${vehicleClasses.code} = ${code}`);
   }
   await db.update(extras).set({ priceCents: 1000 }).where(sql`${extras.code} = 'child_seat'`);
@@ -88,15 +99,24 @@ export async function seedDemo() {
   await db.update(airports).set({ pickupFeeCents: 500, parkingFeeCents: 600 }).where(sql`${airports.iata} in ('BRE','HAM','HAJ')`);
   await db
     .insert(pricingSettings)
-    .values({ id: 1, data: { ...DEFAULT_PRICING, nightSurchargePercent: 20, weekendSurchargePercent: 10, holidaySurchargePercent: 25, returnDiscountPercent: 5, minLeadTimeMinutes: 120 } })
-    .onConflictDoUpdate({ target: pricingSettings.id, set: { data: { ...DEFAULT_PRICING, nightSurchargePercent: 20, weekendSurchargePercent: 10, holidaySurchargePercent: 25, returnDiscountPercent: 5, minLeadTimeMinutes: 120 } } });
-  await db.insert(discountCodes).values({ code: 'TEST10', kind: 'percent', value: 10 }).onConflictDoNothing();
+    .values({ id: 1, data: DEMO_PRICING })
+    .onConflictDoUpdate({ target: pricingSettings.id, set: { data: DEMO_PRICING } });
+  await db
+    .insert(discountCodes)
+    .values([
+      { code: 'TEST10', kind: 'percent', value: 10 },
+      { code: 'TEST-GUTSCHEIN-50', kind: 'voucher', value: 5000, balanceCents: 5000, note: 'TEST' },
+    ])
+    .onConflictDoNothing();
 
-  const password = 'Test-Passwort-2026';
+  // Never a fixed password in the source: taken from the environment or generated.
+  const password = process.env.DEMO_PASSWORD || `Test-${randomToken(9)}-7`;
   const passwordHash = await hashPassword(password);
+  let created = 0;
   const person = async (email: string, role: 'admin' | 'dispatcher' | 'driver' | 'customer' | 'business', firstName: string, lastName: string) => {
     const [existing] = await db.select().from(users).where(sql`lower(${users.email}) = ${email}`);
     if (existing) return existing;
+    created++;
     const [row] = await db.insert(users).values({ email, role, firstName, lastName, passwordHash, emailVerifiedAt: new Date(), phone: '+49 000 0000000' }).returning();
     return row!;
   };
@@ -160,12 +180,14 @@ export async function seedDemo() {
     await db.insert(passengers).values({ companyId: company!.id, firstName: 'Gast', lastName: 'Testperson', phone: '+49 000 1111111', costCenterId: center!.id });
   }
 
-  return [
-    { role: 'Admin', email: 'admin@test.go-shuttle.invalid', password },
-    { role: 'Disposition', email: 'dispo@test.go-shuttle.invalid', password },
-    { role: 'Fahrer', email: 'fahrer@test.go-shuttle.invalid', password },
-    { role: 'Privatkunde', email: 'kunde@test.go-shuttle.invalid', password },
-    { role: 'Firma (Inhaber)', email: 'firma@test.go-shuttle.invalid', password },
-    { role: 'Firma (Reisende)', email: 'mitarbeiter@test.go-shuttle.invalid', password },
-  ];
+  const logins = [
+    ['Admin', 'admin'],
+    ['Disposition', 'dispo'],
+    ['Fahrer', 'fahrer'],
+    ['Privatkunde', 'kunde'],
+    ['Firma (Inhaber)', 'firma'],
+    ['Firma (Reisende)', 'mitarbeiter'],
+  ] as const;
+  // Accounts that existed before keep their earlier password.
+  return { password: created ? password : null, logins: logins.map(([role, name]) => ({ role, email: `${name}@test.go-shuttle.invalid` })) };
 }

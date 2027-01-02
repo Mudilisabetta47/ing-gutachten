@@ -19,6 +19,7 @@ export default async function Page({ params }: { params: Promise<{ locale: 'de' 
       <div className="space-y-6">
         <ResourceSection name="vehicleClasses" role={session.user.role} />
         <PricingSettingsForm settings={settings} />
+        <ResourceSection name="regionalRates" role={session.user.role} />
         <ResourceSection name="extras" role={session.user.role} />
         <ResourceSection name="airports" role={session.user.role} />
         <ResourceSection name="fixedRoutes" role={session.user.role} />

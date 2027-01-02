@@ -26,6 +26,13 @@ const SERVICE_FALLBACK: Record<string, string> = {
 };
 
 export const servicePhoto = (key: string) => media(`services/${key}.jpg`, SERVICE_FALLBACK[key] ?? 'hero.jpg');
-export const fleetPhoto = (code: string) => media(`fleet/${code}.jpg`);
+const FLEET_FALLBACK: Record<string, string> = { premium_shuttle: 'fleet/business_van.jpg', group: 'fleet/business_van.jpg' };
+export const fleetPhoto = (code: string) => media(`fleet/${code}.jpg`, FLEET_FALLBACK[code] ?? 'fleet/business.jpg');
+
+/** A photograph uploaded in the admin area wins over the file in public/media. */
+export function fleetPhotoUrl(c: { id: string; code: string; imageKey: string | null }) {
+  const token = c.imageKey?.match(/\/([\w-]+)\.bin$/)?.[1];
+  return token ? `/api/media/fleet/${c.id}/${token}` : fleetPhoto(c.code);
+}
 export const cityPhoto = (key: string) => media(`cities/${key}.jpg`, 'city.jpg');
 export const airportPhoto = (iata: string) => media(`airports/${iata.toLowerCase()}.jpg`, 'airport.jpg');

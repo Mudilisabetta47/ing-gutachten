@@ -37,7 +37,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const rides: BoardRide[] = rows.map(({ ride, booking, vehicleClass }) => ({
     id: ride.id,
     bookingId: booking.id,
-    reference: booking.reference + (ride.leg === 2 ? '/2' : ''),
+    reference: booking.reference + (ride.leg === 2 ? '/2' : '') + (ride.unit > 1 ? ` · V${ride.unit}` : ''),
+    unit: ride.unit,
     day: berlinParts(ride.pickupAt).isoDate,
     startMinute: minuteOf(ride.pickupAt),
     durationMinutes: Math.max(15, Math.round((ride.expectedEndAt.getTime() - ride.pickupAt.getTime()) / 60_000)),

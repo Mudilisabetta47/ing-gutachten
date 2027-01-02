@@ -123,6 +123,15 @@ export async function renderInvoicePdf(invoice: Invoice, provider: ProviderSetti
     rightText(formatMoney(v, invoice.locale), right, strong ? 11 : 9.5, strong ? bold : regular, strong ? royal : navy);
     y -= strong ? 20 : 14;
   }
+  // A voucher settles part of the total; it does not reduce the taxable amount.
+  if (invoice.paidByVoucherCents > 0) {
+    text(l('Davon durch Gutschein beglichen', 'Settled by voucher'), 330, 9.5);
+    rightText(formatMoney(-invoice.paidByVoucherCents, invoice.locale), right, 9.5);
+    y -= 14;
+    text(l('Noch zu zahlen', 'Amount due'), 330, 11, bold);
+    rightText(formatMoney(invoice.status === 'paid' ? 0 : invoice.grossCents - invoice.paidByVoucherCents, invoice.locale), right, 11, bold, royal);
+    y -= 20;
+  }
 
   y -= 12;
   const note =

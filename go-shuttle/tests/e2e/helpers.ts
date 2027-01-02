@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { Secret, TOTP } from 'otpauth';
 
-export const PASSWORD = 'Test-Passwort-2026';
+export const PASSWORD = process.env.E2E_PASSWORD!;
 export const user = (name: string) => `${name}@test.go-shuttle.invalid`;
 
 export async function acceptCookies(page: Page) {

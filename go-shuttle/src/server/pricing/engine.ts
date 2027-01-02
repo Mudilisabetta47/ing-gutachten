@@ -20,7 +20,13 @@ export type ClassRates = {
   minFareCents: number | null;
   deadheadPerKmCents: number | null;
   waitingPerMinuteCents: number | null;
+  perDayCents?: number | null;
+  onRequestOnly?: boolean;
 };
+
+export type RateOverride = Partial<Pick<ClassRates, 'basePriceCents' | 'perKmCents' | 'perHourCents' | 'perDayCents' | 'minFareCents'>>;
+
+export type RegionalRate = RateOverride & { name: string; lat: number; lng: number; radiusKm: number; vehicleClassId: string };
 
 export type AirportFee = { iata: string; lat: number; lng: number; radiusKm: number; pickupFeeCents: number; dropoffFeeCents: number; parkingFeeCents: number };
 
@@ -46,7 +52,8 @@ export type PricingContext = {
   customHolidays: Set<string>;
   companyId: string | null;
   companyDiscountPercent: number;
-  companyRates: Map<string, Partial<Pick<ClassRates, 'basePriceCents' | 'perKmCents' | 'perHourCents' | 'minFareCents'>>>;
+  companyRates: Map<string, RateOverride>;
+  regionalRates?: RegionalRate[];
   discount: Discount | null;
 };
 
@@ -96,9 +103,20 @@ export function findFixedRoute(routes: FixedRoute[], classId: string, companyId:
   return matches[0] ?? null;
 }
 
+const set = (override: RateOverride | undefined) => Object.fromEntries(Object.entries(override ?? {}).filter(([k, v]) => v != null && k.endsWith('Cents')));
+
+/** The smallest circle around the pickup wins: a city tariff beats a state tariff. */
+export function findRegionalRate(rates: RegionalRate[], classId: string, pickup: GeoPoint): RegionalRate | null {
+  const matches = rates.filter((r) => r.vehicleClassId === classId && withinRadius(pickup, r, r.radiusKm));
+  return matches.sort((a, b) => a.radiusKm - b.radiusKm)[0] ?? null;
+}
+
 export function priceClass(vehicle: ClassRates, trip: Trip, ctx: PricingContext): ClassPrice {
   const s = ctx.settings;
-  const rates = { ...vehicle, ...Object.fromEntries(Object.entries(ctx.companyRates.get(vehicle.id) ?? {}).filter(([, v]) => v != null)) } as ClassRates;
+  // Class tariff, overridden by the region of the pickup, overridden by a company contract.
+  const region = findRegionalRate(ctx.regionalRates ?? [], vehicle.id, trip.legs[0]!.pickup);
+  const rates = { ...vehicle, ...set(region ?? undefined), ...set(ctx.companyRates.get(vehicle.id)) } as ClassRates;
+  const tariff = region ? { de: ` · Tarif ${region.name}`, en: ` · ${region.name} tariff` } : { de: '', en: '' };
   const capacityOk = trip.passengers <= vehicle.maxPassengers && trip.luggage <= vehicle.maxLuggage;
   const onRequest = (reason: string): ClassPrice => ({
     vehicleClassId: vehicle.id,
@@ -114,6 +132,7 @@ export function priceClass(vehicle: ClassRates, trip: Trip, ctx: PricingContext)
   });
 
   if (trip.onRequest) return onRequest(trip.onRequest);
+  if (vehicle.onRequestOnly) return onRequest('on_request_only');
 
   const lines: PriceLine[] = [];
   let transport = 0; // surcharge- and discount-relevant amount
@@ -122,11 +141,26 @@ export function priceClass(vehicle: ClassRates, trip: Trip, ctx: PricingContext)
   const approach = (p: GeoPoint) => Math.max(0, estimateRoadKm({ lat: s.baseLat, lng: s.baseLng }, p) - s.deadheadFreeKm);
 
   if (trip.tripType === 'hourly') {
-    if (rates.perHourCents == null) return onRequest('no_rates');
     const hours = Math.max(trip.durationHours ?? 0, s.hourlyMinimumHours);
-    const time = Math.max(base + rates.perHourCents * hours, rates.minFareCents ?? 0);
+    const byHour = rates.perHourCents == null ? null : base + rates.perHourCents * hours;
+    let byDay: number | null = null;
+    if (rates.perDayCents != null) {
+      const days = Math.floor(hours / s.dayRateHours);
+      const rest = hours - days * s.dayRateHours;
+      // Hours beyond full days never cost more than another day.
+      const restCents = rest === 0 ? 0 : Math.min(rates.perHourCents == null ? rates.perDayCents : rest * rates.perHourCents, rates.perDayCents);
+      byDay = base + days * rates.perDayCents + restCents;
+    }
+    if (byHour == null && byDay == null) return onRequest('no_rates');
+    const useDay = byDay != null && (byHour == null || byDay < byHour);
+    const time = Math.max((useDay ? byDay : byHour)!, rates.minFareCents ?? 0);
+    const km = hours * s.hourlyIncludedKmPerHour;
     transport += time;
-    lines.push(line('hourly', `${hours} Stunden inkl. ${hours * s.hourlyIncludedKmPerHour} km`, `${hours} hours incl. ${hours * s.hourlyIncludedKmPerHour} km`, time));
+    lines.push(
+      useDay
+        ? line('daily', `Tagessatz, ${hours} Stunden inkl. ${km} km${tariff.de}`, `Day rate, ${hours} hours incl. ${km} km${tariff.en}`, time)
+        : line('hourly', `${hours} Stunden inkl. ${km} km${tariff.de}`, `${hours} hours incl. ${km} km${tariff.en}`, time),
+    );
   } else {
     if (rates.perKmCents == null) return onRequest('no_rates');
     for (const [i, leg] of trip.legs.entries()) {
@@ -142,7 +176,7 @@ export function priceClass(vehicle: ClassRates, trip: Trip, ctx: PricingContext)
       }
       const km = leg.distanceM / 1000;
       let legPrice = base + Math.round(rates.perKmCents * km);
-      lines.push(line('distance', `Grundpreis und ${km.toFixed(1).replace('.', ',')} km${suffix.de}`, `Base fare and ${km.toFixed(1)} km${suffix.en}`, legPrice));
+      lines.push(line('distance', `Grundpreis und ${km.toFixed(1).replace('.', ',')} km${suffix.de}${tariff.de}`, `Base fare and ${km.toFixed(1)} km${suffix.en}${tariff.en}`, legPrice));
       if (rates.minFareCents != null && legPrice < rates.minFareCents) {
         lines.push(line('minimum', `Mindestfahrpreis${suffix.de}`, `Minimum fare${suffix.en}`, rates.minFareCents - legPrice));
         legPrice = rates.minFareCents;

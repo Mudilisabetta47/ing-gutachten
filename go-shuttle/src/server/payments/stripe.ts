@@ -3,8 +3,9 @@
  * after a webhook whose signature was verified – never because the browser
  * returned to the success page.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import Stripe from 'stripe';
+import { amountDue } from '@/shared/amounts';
 import { formatMoney } from '@/shared/money';
 import { audit } from '../audit';
 import { confirmBooking } from '../booking/confirm';
@@ -17,6 +18,7 @@ import { ApiError, badRequest, conflict, notFound } from '../http/errors';
 import { invoiceBooking } from '../invoicing/service';
 import { enqueueNotification } from '../notifications/outbox';
 import { localePrefix } from '../auth/service';
+import { reportError } from '../monitoring';
 
 type Booking = typeof bookings.$inferSelect;
 
@@ -34,10 +36,32 @@ export function setStripeClient(next: Stripe | null) {
   client = next;
 }
 
+/**
+ * Closes checkout sessions that are still open, so that at most one can be paid.
+ * A session that was completed in the meantime means the money is on its way.
+ */
+export async function expireOpenCheckouts(bookingId: string) {
+  const open = await getDb()
+    .select()
+    .from(payments)
+    .where(and(eq(payments.bookingId, bookingId), eq(payments.provider, 'stripe'), eq(payments.status, 'open')));
+  if (!open.length || !stripeConfigured()) return;
+  for (const payment of open) {
+    if (!payment.providerSessionId) continue;
+    const session = await stripe().checkout.sessions.retrieve(payment.providerSessionId);
+    if (session.status === 'complete') throw conflict('already_paid');
+    if (session.status === 'open') await stripe().checkout.sessions.expire(payment.providerSessionId);
+    await getDb().update(payments).set({ status: 'failed', note: 'Durch neuen Bezahlvorgang ersetzt' }).where(eq(payments.id, payment.id));
+  }
+}
+
 export async function createCheckout(booking: Booking, accessToken: string | null): Promise<string> {
   if (booking.paymentStatus === 'paid') throw conflict('already_paid');
   if (booking.status !== 'pending_payment' || booking.grossCents == null) throw conflict('invalid_transition');
+  const amount = amountDue(booking);
+  if (amount <= 0) throw conflict('already_paid');
   const api = stripe();
+  await expireOpenCheckouts(booking.id);
   const base = `${env().APP_URL}${localePrefix(booking.locale)}/${booking.locale === 'de' ? 'buchung' : 'booking'}/${booking.reference}`;
   const query = accessToken ? `token=${accessToken}&` : '';
   const session = await api.checkout.sessions.create({
@@ -51,7 +75,7 @@ export async function createCheckout(booking: Booking, accessToken: string | nul
         quantity: 1,
         price_data: {
           currency: 'eur',
-          unit_amount: booking.grossCents,
+          unit_amount: amount,
           product_data: { name: `GO-SHUTTLE ${booking.reference}`, description: `${booking.pickup.address}${booking.dropoff ? ` → ${booking.dropoff.address}` : ''}`.slice(0, 500) },
         },
       },
@@ -67,7 +91,7 @@ export async function createCheckout(booking: Booking, accessToken: string | nul
     provider: 'stripe',
     providerSessionId: session.id,
     status: 'open',
-    amountCents: booking.grossCents,
+    amountCents: amount,
   });
   await getDb().update(bookings).set({ paymentMethod: 'online' }).where(eq(bookings.id, booking.id));
   if (!session.url) throw new ApiError(502, 'payment_unavailable');
@@ -87,7 +111,8 @@ export function verifyStripeEvent(payload: string, signature: string | null): St
 
 /** Idempotent: every Stripe event id is processed at most once, atomically with its effects. */
 export async function handleStripeEvent(event: Stripe.Event): Promise<'processed' | 'duplicate' | 'ignored'> {
-  return getDb().transaction(async (tx) => {
+  let refundDuplicate: string | null = null;
+  const result = await getDb().transaction(async (tx): Promise<'processed' | 'duplicate' | 'ignored'> => {
     const inserted = await tx.insert(stripeEvents).values({ id: event.id, type: event.type }).onConflictDoNothing().returning();
     if (!inserted.length) return 'duplicate';
 
@@ -105,8 +130,14 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<'processed
       const intent = typeof session.payment_intent === 'string' ? session.payment_intent : (session.payment_intent?.id ?? null);
       await tx.update(payments).set({ status: 'paid', providerPaymentIntentId: intent }).where(eq(payments.providerSessionId, session.id));
 
-      const amountOk = session.amount_total === booking.grossCents && session.currency === 'eur';
-      const stateOk = booking.status === 'pending_payment' && booking.paymentStatus !== 'paid';
+      // A second successful payment for an already paid booking is returned automatically.
+      if (booking.paymentStatus === 'paid' && intent) {
+        refundDuplicate = intent;
+        await audit({ actorUserId: null, action: 'payment.duplicate', entity: 'booking', entityId: booking.id, data: { session: session.id, amount: session.amount_total } }, tx);
+        return 'processed';
+      }
+      const amountOk = session.amount_total === amountDue(booking) && session.currency === 'eur';
+      const stateOk = booking.status === 'pending_payment';
       if (!amountOk || !stateOk) {
         // Money arrived but does not fit the booking: flag it for a human instead of confirming.
         await audit({ actorUserId: null, action: 'payment.mismatch', entity: 'booking', entityId: booking.id, data: { amount: session.amount_total, expected: booking.grossCents, status: booking.status, session: session.id } }, tx);
@@ -118,7 +149,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<'processed
       }
 
       await tx.update(bookings).set({ paymentStatus: 'paid', paymentMethod: 'online' }).where(eq(bookings.id, booking.id));
-      await enqueueNotification({ template: 'payment_received', to: booking.contactEmail, locale: booking.locale, data: { ...bookingMailData(booking), price: formatMoney(booking.grossCents!, booking.locale) } }, tx);
+      await enqueueNotification({ template: 'payment_received', to: booking.contactEmail, locale: booking.locale, data: { ...bookingMailData(booking), price: formatMoney(amountDue(booking), booking.locale) } }, tx);
       const confirmed = await confirmBooking(booking.id, tx);
       await invoiceBooking({ ...confirmed, paymentStatus: 'paid' }, { paid: true }, tx);
       await audit({ actorUserId: null, action: 'payment.succeeded', entity: 'booking', entityId: booking.id, data: { session: session.id, amount: session.amount_total } }, tx);
@@ -143,26 +174,48 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<'processed
       if (!payment) return 'ignored';
       const status = charge.amount_refunded >= payment.amountCents ? 'refunded' : 'partially_refunded';
       await tx.update(payments).set({ status, refundedCents: charge.amount_refunded }).where(eq(payments.id, payment.id));
-      if (payment.bookingId) await tx.update(bookings).set({ paymentStatus: status }).where(eq(bookings.id, payment.bookingId));
+      if (payment.bookingId) {
+        // The booking stays paid while the money kept still covers what is owed.
+        const [booking] = await tx.select().from(bookings).where(eq(bookings.id, payment.bookingId)).for('update');
+        const all = await tx
+          .select()
+          .from(payments)
+          .where(and(eq(payments.bookingId, payment.bookingId), eq(payments.provider, 'stripe'), inArray(payments.status, ['paid', 'partially_refunded', 'refunded'])));
+        const kept = all.reduce((sum, p) => sum + p.amountCents - p.refundedCents, 0);
+        const owed = booking && booking.status !== 'cancelled' ? amountDue(booking) : Number.POSITIVE_INFINITY;
+        const paymentStatus = kept <= 0 ? 'refunded' : kept >= owed ? 'paid' : 'partially_refunded';
+        await tx.update(bookings).set({ paymentStatus }).where(eq(bookings.id, payment.bookingId));
+      }
       return 'processed';
     }
 
     return 'ignored';
   });
+
+  if (refundDuplicate) {
+    try {
+      await stripe().refunds.create({ payment_intent: refundDuplicate }, { idempotencyKey: `duplicate-${refundDuplicate}` });
+    } catch (error) {
+      reportError(error, { where: 'refund.duplicate', intent: refundDuplicate });
+    }
+  }
+  return result;
 }
 
 /** Issues a refund at Stripe. The booking's status follows from the `charge.refunded` webhook. */
 export async function refundBooking(bookingId: string, amountCents: number): Promise<boolean> {
-  const [payment] = await getDb()
+  const rows = await getDb()
     .select()
     .from(payments)
     .where(and(eq(payments.bookingId, bookingId), eq(payments.provider, 'stripe'), sql`${payments.providerPaymentIntentId} is not null`, sql`${payments.status} in ('paid','partially_refunded')`));
-  if (!payment || amountCents <= 0) return false;
-  await stripe().refunds.create(
-    { payment_intent: payment.providerPaymentIntentId!, amount: Math.min(amountCents, payment.amountCents - payment.refundedCents) },
-    { idempotencyKey: `refund-${payment.id}-${amountCents}` },
-  );
-  return true;
+  let open = amountCents;
+  for (const payment of rows) {
+    const amount = Math.min(open, payment.amountCents - payment.refundedCents);
+    if (amount <= 0) continue;
+    await stripe().refunds.create({ payment_intent: payment.providerPaymentIntentId!, amount }, { idempotencyKey: `refund-${payment.id}-${payment.refundedCents}-${amount}` });
+    open -= amount;
+  }
+  return amountCents > 0 && open === 0;
 }
 
 export async function paymentMethodsForUser(userId: string) {

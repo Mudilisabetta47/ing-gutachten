@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
-import { and, eq, inArray, lt, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { BookingData } from '@/shared/booking-schema';
+import { amountDue } from '@/shared/amounts';
 import { formatMoney, splitGross } from '@/shared/money';
 import { audit } from '../audit';
 import { companyCan, isStaff } from '../auth/permissions';
@@ -9,9 +10,9 @@ import { getDb, type DbOrTx } from '../db';
 import { bookings, companies, companyMembers, costCenters, discountCodes, invoices, passengers, rides, users } from '../db/schema';
 import { env, stripeConfigured } from '../env';
 import { ApiError, badRequest, conflict, forbidden, notFound } from '../http/errors';
-import { creditNote, invoiceBooking } from '../invoicing/service';
+import { creditNote, invoiceBooking, originalInvoice } from '../invoicing/service';
 import { enqueueNotification } from '../notifications/outbox';
-import { refundBooking } from '../payments/stripe';
+import { expireOpenCheckouts, refundBooking } from '../payments/stripe';
 import { randomToken, safeEqual, sha256 } from '../security/crypto';
 import { confirmBooking } from './confirm';
 import type { Actor } from './context';
@@ -30,7 +31,7 @@ export async function companyExposureCents(companyId: string, db: DbOrTx = getDb
     .from(invoices)
     .where(and(eq(invoices.companyId, companyId), eq(invoices.status, 'issued')));
   const [pending] = await db
-    .select({ sum: sql<number>`coalesce(sum(${bookings.grossCents}), 0)::int` })
+    .select({ sum: sql<number>`coalesce(sum(${bookings.grossCents} - ${bookings.voucherCents}), 0)::int` })
     .from(bookings)
     .where(
       and(
@@ -76,15 +77,18 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
   }
 
   const quote = await loadValidQuote(data.quoteId, actor);
+  if (!data.allowDuplicate) await assertNotBookedAlready(data.contactEmail, quote.request, actor);
   const vehicle = (await getVehicleClasses()).find((c) => c.code === data.vehicleClass);
   const quoted = quote.prices.find((p) => p.code === data.vehicleClass);
   if (!vehicle || !quoted) throw badRequest('invalid_request');
   if (quote.request.passengers > vehicle.maxPassengers || quote.request.luggage > vehicle.maxLuggage) throw badRequest('capacity_exceeded');
 
   // Recalculate with the current configuration; a changed price needs a new quote.
-  const { prices, discountId } = await calculatePrices({ request: quote.request, route: quote.route ?? null, returnRoute: quote.returnRoute ?? null, serviceAreaOk: quote.serviceAreaOk, companyId: quote.companyId });
+  const { prices, discountId, voucher } = await calculatePrices({ request: quote.request, route: quote.route ?? null, returnRoute: quote.returnRoute ?? null, serviceAreaOk: quote.serviceAreaOk, companyId: quote.companyId });
   const price = prices.find((p) => p.code === data.vehicleClass)!;
   if (price.grossCents !== quoted.grossCents) throw conflict('price_changed');
+  const voucherCents = voucher && price.grossCents != null ? Math.min(voucher.balanceCents, price.grossCents) : 0;
+  const covered = price.grossCents != null && voucherCents >= price.grossCents;
 
   const company = actor.company && data.customerType === 'business' ? actor.company : null;
   if (company && company.status !== 'active') throw forbidden('company_inactive');
@@ -96,6 +100,8 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
   if (data.paymentMethod === 'invoice') {
     if (!company) throw forbidden('invoice_not_allowed');
     paymentMethod = 'invoice';
+  } else if (covered) {
+    paymentMethod = 'voucher';
   } else if (stripeConfigured()) {
     paymentMethod = 'online';
   }
@@ -116,7 +122,7 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
       [companyRow] = await tx.select().from(companies).where(eq(companies.id, company.id)).for('update');
       if (paymentMethod === 'invoice') {
         if (!companyRow!.invoiceEnabled) throw forbidden('invoice_not_allowed');
-        if (price.grossCents != null && (await companyExposureCents(company.id, tx)) + price.grossCents > companyRow!.creditLimitCents) {
+        if (price.grossCents != null && (await companyExposureCents(company.id, tx)) + price.grossCents - voucherCents > companyRow!.creditLimitCents) {
           throw conflict('credit_limit_exceeded');
         }
       }
@@ -140,6 +146,15 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
         .update(discountCodes)
         .set({ usedCount: sql`${discountCodes.usedCount} + 1` })
         .where(and(eq(discountCodes.id, discountId), or(sql`${discountCodes.maxUses} is null`, lt(discountCodes.usedCount, discountCodes.maxUses))))
+        .returning();
+      if (!claimed.length) throw badRequest('invalid_discount');
+    }
+    if (voucherCents > 0) {
+      // Take the credit atomically, so one voucher cannot be spent twice in parallel.
+      const claimed = await tx
+        .update(discountCodes)
+        .set({ balanceCents: sql`${discountCodes.balanceCents} - ${voucherCents}`, usedCount: sql`${discountCodes.usedCount} + 1` })
+        .where(and(eq(discountCodes.id, voucher!.id), gte(discountCodes.balanceCents, voucherCents)))
         .returning();
       if (!claimed.length) throw badRequest('invalid_discount');
     }
@@ -186,8 +201,10 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
         grossCents: price.grossCents,
         vatRatePercent: settings.vatRatePercent,
         discountCodeId: discountId,
+        voucherId: voucherCents > 0 ? voucher!.id : null,
+        voucherCents,
         paymentMethod,
-        paymentStatus: paymentMethod === 'invoice' ? 'not_required' : 'open',
+        paymentStatus: paymentMethod === 'invoice' ? 'not_required' : covered ? 'paid' : 'open',
         locale: data.locale,
         source,
         accessTokenHash: sha256(accessToken),
@@ -204,6 +221,11 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
     if (status === 'quote_requested') await notifyDispatch(`Angebotsanfrage ${result.reference}`, `${result.contactName}, ${mail.when}\n${mail.from} → ${mail.to}`, result.id, tx);
     if (status === 'pending_approval') await notifyApprovers(company!.id, result, data.contactName, tx);
     if (status === 'pending_payment' && paymentMethod === 'invoice') result = await confirmBooking(result.id, tx);
+    // Fully covered by a voucher: nothing left to pay, so it is confirmed and invoiced now.
+    if (status === 'pending_payment' && paymentMethod === 'voucher') {
+      result = await confirmBooking(result.id, tx);
+      await invoiceBooking(result, { paid: true }, tx);
+    }
     // Without a payment provider dispatch has to arrange payment personally.
     if (status === 'pending_payment' && paymentMethod === 'undecided') await notifyDispatch(`Zahlung klären: ${result.reference}`, 'Online-Zahlung ist nicht eingerichtet. Bitte Zahlungsweg mit der Kundschaft klären.', result.id, tx);
     await audit({ actorUserId: actor.userId, action: 'booking.created', entity: 'booking', entityId: result.id, data: { status, source, gross: result.grossCents }, ip: actor.ip }, tx);
@@ -211,6 +233,29 @@ export async function createBooking(data: BookingData, actor: Actor, source: Boo
   });
 
   return { booking, accessToken, needsPayment: booking.status === 'pending_payment' && booking.paymentMethod === 'online' };
+}
+
+/**
+ * The same ride booked twice by the same person within a day is almost always a
+ * mistake (reload, second tab). The caller may confirm it is intended.
+ */
+async function assertNotBookedAlready(email: string, request: { pickup: { address: string }; pickupAt: string }, actor: Actor) {
+  const [duplicate] = await getDb()
+    .select({ reference: bookings.reference, userId: bookings.userId })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.contactEmail, email.toLowerCase()),
+        eq(bookings.pickupAt, new Date(request.pickupAt)),
+        sql`${bookings.pickup}->>'address' = ${request.pickup.address}`,
+        notInArray(bookings.status, ['cancelled', 'rejected']),
+        gt(bookings.createdAt, new Date(Date.now() - 24 * 3600_000)),
+      ),
+    )
+    .limit(1);
+  if (!duplicate) return;
+  const own = actor.role !== 'guest' && (isStaff(actor.role) || duplicate.userId === actor.userId);
+  throw conflict('possible_duplicate', own ? { reference: duplicate.reference } : undefined);
 }
 
 /* ───────────── Access control ───────────── */
@@ -254,6 +299,11 @@ export async function decideApproval(bookingId: string, approve: boolean, actor:
     if (!updated) throw conflict('invalid_transition');
     await audit({ actorUserId: actor.userId, action: approve ? 'booking.approved' : 'booking.rejected', entity: 'booking', entityId: bookingId, ip: actor.ip }, tx);
     if (approve && updated.paymentMethod === 'invoice') return confirmBooking(updated.id, tx);
+    if (approve && updated.paymentMethod === 'voucher') {
+      const confirmed = await confirmBooking(updated.id, tx);
+      await invoiceBooking(confirmed, { paid: true }, tx);
+      return confirmed;
+    }
     if (!approve) await enqueueNotification({ template: 'booking_cancelled', to: updated.contactEmail, locale: updated.locale, data: bookingMailData(updated) }, tx);
     return updated;
   });
@@ -263,6 +313,7 @@ export async function decideApproval(bookingId: string, approve: boolean, actor:
 export async function sendOffer(bookingId: string, grossCents: number, actor: Actor) {
   const booking = await getBookingById(bookingId);
   if (booking.status !== 'quote_requested' && !(booking.status === 'pending_payment' && booking.paymentStatus !== 'paid')) throw conflict('invalid_transition');
+  if (booking.status === 'pending_payment') await expireOpenCheckouts(booking.id);
   const settings = await getPricingSettings();
   const { netCents, vatCents } = splitGross(grossCents, settings.vatRatePercent);
   const accessToken = randomToken();
@@ -294,11 +345,11 @@ export async function recordManualPayment(bookingId: string, note: string, actor
   if (booking.status !== 'pending_payment' || booking.grossCents == null) throw conflict('invalid_transition');
   const { payments } = await import('../db/schema');
   return getDb().transaction(async (tx) => {
-    await tx.insert(payments).values({ bookingId, provider: 'manual', status: 'paid', amountCents: booking.grossCents!, note, createdByUserId: actor.userId });
+    await tx.insert(payments).values({ bookingId, provider: 'manual', status: 'paid', amountCents: amountDue(booking), note, createdByUserId: actor.userId });
     await tx.update(bookings).set({ paymentStatus: 'paid', paymentMethod: 'manual' }).where(eq(bookings.id, bookingId));
     const confirmed = await confirmBooking(bookingId, tx);
     await invoiceBooking(confirmed, { paid: true }, tx);
-    await audit({ actorUserId: actor.userId, action: 'payment.manual', entity: 'booking', entityId: bookingId, data: { amount: booking.grossCents, note }, ip: actor.ip }, tx);
+    await audit({ actorUserId: actor.userId, action: 'payment.manual', entity: 'booking', entityId: bookingId, data: { amount: amountDue(booking), note }, ip: actor.ip }, tx);
     return confirmed;
   });
 }
@@ -314,18 +365,27 @@ export async function cancellationTerms(booking: Booking, now = new Date()) {
 }
 
 async function executeCancellation(booking: Booking, feeCents: number, actorUserId: string | null, ip?: string | null) {
+  // Nobody may pay for a cancelled ride through a checkout that is still open.
+  if (booking.status === 'pending_payment') await expireOpenCheckouts(booking.id).catch(() => {});
+  // The fee is taken from money paid first and only then from voucher credit.
+  const paidMoney = booking.paymentStatus === 'paid' ? amountDue(booking) : 0;
+  const voucherUsed = Math.min(booking.voucherCents, Math.max(0, feeCents - paidMoney));
+  const refund = Math.max(0, paidMoney - feeCents);
+
   const updated = await getDb().transaction(async (tx) => {
     const [row] = await tx
       .update(bookings)
-      .set({ status: 'cancelled', cancelledAt: new Date(), cancellationFeeCents: feeCents })
+      .set({ status: 'cancelled', cancelledAt: new Date(), cancellationFeeCents: feeCents, voucherCents: voucherUsed })
       .where(and(eq(bookings.id, booking.id), ne(bookings.status, 'cancelled')))
       .returning();
     if (!row) throw conflict('not_cancellable');
+    if (booking.voucherId && booking.voucherCents > voucherUsed) {
+      await tx.update(discountCodes).set({ balanceCents: sql`${discountCodes.balanceCents} + ${booking.voucherCents - voucherUsed}` }).where(eq(discountCodes.id, booking.voucherId));
+    }
     await tx.update(rides).set({ status: 'cancelled' }).where(and(eq(rides.bookingId, booking.id), ne(rides.status, 'completed')));
     // Reverse an existing invoice, keeping only the cancellation fee.
-    const [invoice] = await tx.select().from(invoices).where(and(eq(invoices.bookingId, booking.id), eq(invoices.type, 'invoice')));
-    if (invoice && invoice.grossCents > feeCents) await creditNote(invoice, invoice.grossCents - feeCents, tx);
-    const refund = booking.paymentStatus === 'paid' ? (booking.grossCents ?? 0) - feeCents : 0;
+    const invoice = await originalInvoice(booking.id, tx);
+    if (invoice?.type === 'invoice' && invoice.grossCents > feeCents) await creditNote(invoice, invoice.grossCents - feeCents, tx);
     await enqueueNotification(
       {
         template: 'booking_cancelled',
@@ -339,10 +399,10 @@ async function executeCancellation(booking: Booking, feeCents: number, actorUser
     return row;
   });
 
-  if (booking.paymentStatus === 'paid' && (booking.grossCents ?? 0) > feeCents) {
+  if (refund > 0) {
     try {
-      const done = await refundBooking(booking.id, booking.grossCents! - feeCents);
-      if (!done) await getDb().transaction((tx) => notifyDispatch(`Erstattung manuell: ${booking.reference}`, `Bitte ${formatMoney(booking.grossCents! - feeCents, 'de')} manuell erstatten.`, booking.id, tx));
+      const done = await refundBooking(booking.id, refund);
+      if (!done) await getDb().transaction((tx) => notifyDispatch(`Erstattung manuell: ${booking.reference}`, `Bitte ${formatMoney(refund, 'de')} manuell erstatten.`, booking.id, tx));
     } catch (error) {
       const { reportError } = await import('../monitoring');
       reportError(error, { where: 'refund', bookingId: booking.id });

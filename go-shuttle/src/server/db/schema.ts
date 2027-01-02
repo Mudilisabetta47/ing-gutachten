@@ -59,7 +59,7 @@ export const paymentStatus = pgEnum('payment_status', [
   'refunded',
   'partially_refunded',
 ]);
-export const paymentMethod = pgEnum('payment_method', ['online', 'invoice', 'manual', 'undecided']);
+export const paymentMethod = pgEnum('payment_method', ['online', 'invoice', 'manual', 'undecided', 'voucher']);
 export const rideStatus = pgEnum('ride_status', [
   'unassigned',
   'assigned',
@@ -100,6 +100,10 @@ export const users = pgTable(
     lockedUntil: ts('locked_until'),
     stripeCustomerId: text('stripe_customer_id'),
     billingAddress: jsonb('billing_address').$type<BillingAddress>(),
+    /** Rights a dispatcher holds in addition to the role, granted by an administrator. */
+    extraPermissions: jsonb('extra_permissions').$type<string[]>().notNull().default([]),
+    /** Set when the person had their account erased; the row stays for accounting references. */
+    deletedAt: ts('deleted_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -262,6 +266,8 @@ export const vehicleClasses = pgTable('vehicle_classes', {
   maxLuggage: integer('max_luggage').notNull(),
   sortOrder: integer('sort_order').notNull().default(0),
   active: boolean('active').notNull().default(true),
+  /** Quality level (1 basic – 5 top); dispatch warns when a lower level is assigned. */
+  tier: integer('tier').notNull().default(2),
   /* Rates. A class without rates (all null) is priced "on request". */
   basePriceCents: integer('base_price_cents'),
   perKmCents: integer('per_km_cents'),
@@ -269,6 +275,12 @@ export const vehicleClasses = pgTable('vehicle_classes', {
   minFareCents: integer('min_fare_cents'),
   deadheadPerKmCents: integer('deadhead_per_km_cents'),
   waitingPerMinuteCents: integer('waiting_per_minute_cents'),
+  /** Day rate for hourly bookings; used whenever it is cheaper than the hours. */
+  perDayCents: integer('per_day_cents'),
+  /** No instant price: every booking of this class starts as an enquiry. */
+  onRequestOnly: boolean('on_request_only').notNull().default(false),
+  /** Storage key of the photograph uploaded in the admin area. */
+  imageKey: text('image_key'),
 });
 
 export type PricingSettingsData = {
@@ -294,6 +306,10 @@ export type PricingSettingsData = {
   freeCancellationHours: number;
   lateCancellationFeePercent: number;
   quoteValidityMinutes: number;
+  /** Hours one day rate covers. */
+  dayRateHours: number;
+  /** Recorded waiting time: proposed for review, or billed as soon as the ride ends. */
+  waitingBilling: 'review' | 'automatic';
 };
 
 export const pricingSettings = pgTable('pricing_settings', {
@@ -328,8 +344,11 @@ export const airports = pgTable('airports', {
 export const discountCodes = pgTable('discount_codes', {
   id: id(),
   code: text('code').notNull().unique(),
-  kind: text('kind').$type<'percent' | 'amount'>().notNull(),
+  kind: text('kind').$type<'percent' | 'amount' | 'voucher'>().notNull(),
   value: integer('value').notNull(), // percent (0-100) or cents
+  /** Remaining credit of a voucher; a voucher is a means of payment, not a price reduction. */
+  balanceCents: integer('balance_cents'),
+  note: text('note'),
   validFrom: ts('valid_from'),
   validUntil: ts('valid_until'),
   maxUses: integer('max_uses'),
@@ -371,9 +390,28 @@ export const companyRates = pgTable(
     perKmCents: integer('per_km_cents'),
     perHourCents: integer('per_hour_cents'),
     minFareCents: integer('min_fare_cents'),
+    perDayCents: integer('per_day_cents'),
   },
   (t) => [primaryKey({ columns: [t.companyId, t.vehicleClassId] })],
 );
+
+/** Tariff of a region: overrides the class rates for pickups inside the circle. */
+export const regionalRates = pgTable('regional_rates', {
+  id: id(),
+  name: text('name').notNull(),
+  lat: doublePrecision('lat').notNull(),
+  lng: doublePrecision('lng').notNull(),
+  radiusKm: doublePrecision('radius_km').notNull(),
+  vehicleClassId: uuid('vehicle_class_id')
+    .notNull()
+    .references(() => vehicleClasses.id, { onDelete: 'cascade' }),
+  basePriceCents: integer('base_price_cents'),
+  perKmCents: integer('per_km_cents'),
+  perHourCents: integer('per_hour_cents'),
+  perDayCents: integer('per_day_cents'),
+  minFareCents: integer('min_fare_cents'),
+  active: boolean('active').notNull().default(true),
+});
 
 export const customHolidays = pgTable('custom_holidays', {
   day: date('day').primaryKey(),
@@ -495,6 +533,9 @@ export const bookings = pgTable(
     vatRatePercent: doublePrecision('vat_rate_percent'),
     currency: text('currency').notNull().default('EUR'),
     discountCodeId: uuid('discount_code_id').references(() => discountCodes.id, { onDelete: 'set null' }),
+    voucherId: uuid('voucher_id').references(() => discountCodes.id, { onDelete: 'set null' }),
+    /** Part of the gross price settled by a voucher. */
+    voucherCents: integer('voucher_cents').notNull().default(0),
 
     paymentMethod: paymentMethod('payment_method').notNull().default('undecided'),
     paymentStatus: paymentStatus('payment_status').notNull().default('open'),
@@ -521,6 +562,66 @@ export const bookings = pgTable(
     index('bookings_status_idx').on(t.status),
     uniqueIndex('bookings_idem_uq').on(t.idempotencyKey),
   ],
+);
+
+export type BookingChange = {
+  pickup: GeoPoint;
+  dropoff: GeoPoint | null;
+  stops: GeoPoint[];
+  pickupAt: string; // ISO
+  returnAt: string | null;
+  durationHours: number | null;
+  passengers: number;
+  luggage: number;
+  flightNumber: string | null;
+  wishes: string | null;
+};
+
+/** A customer's wish to change a confirmed ride, priced on the server when it was made. */
+export const changeRequests = pgTable(
+  'change_requests',
+  {
+    id: id(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'cascade' }),
+    data: jsonb('data').$type<BookingChange>().notNull(),
+    route: jsonb('route').$type<StoredRoute | null>(),
+    returnRoute: jsonb('return_route').$type<StoredRoute | null>(),
+    price: jsonb('price').$type<ClassPrice>().notNull(),
+    message: text('message'),
+    status: text('status').$type<'open' | 'approved' | 'rejected' | 'withdrawn'>().notNull().default('open'),
+    response: text('response'),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedByUserId: uuid('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: ts('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('change_requests_booking_idx').on(t.bookingId), index('change_requests_status_idx').on(t.status)],
+);
+
+/** Every change to an agreed price, with its reason: waiting time, manual corrections, changes. */
+export const priceAdjustments = pgTable(
+  'price_adjustments',
+  {
+    id: id(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'cascade' }),
+    rideId: uuid('ride_id'),
+    kind: text('kind').$type<'waiting' | 'manual' | 'change'>().notNull(),
+    deltaCents: integer('delta_cents').notNull(),
+    oldGrossCents: integer('old_gross_cents'),
+    newGrossCents: integer('new_gross_cents'),
+    minutes: integer('minutes'),
+    reason: text('reason').notNull(),
+    status: text('status').$type<'pending' | 'applied' | 'waived'>().notNull().default('pending'),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedByUserId: uuid('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: ts('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('price_adjustments_booking_idx').on(t.bookingId), uniqueIndex('price_adjustments_waiting_uq').on(t.rideId, t.kind)],
 );
 
 export const vehicles = pgTable('vehicles', {
@@ -576,6 +677,8 @@ export const rides = pgTable(
       .notNull()
       .references(() => bookings.id, { onDelete: 'cascade' }),
     leg: integer('leg').notNull().default(1), // 1 outbound, 2 return
+    /** Groups travel in several vehicles: one ride per vehicle and leg. */
+    unit: integer('unit').notNull().default(1),
     status: rideStatus('status').notNull().default('unassigned'),
     pickup: jsonb('pickup').$type<GeoPoint>().notNull(),
     dropoff: jsonb('dropoff').$type<GeoPoint | null>(),
@@ -608,7 +711,7 @@ export const rides = pgTable(
     index('rides_pickup_idx').on(t.pickupAt),
     index('rides_driver_idx').on(t.driverId, t.pickupAt),
     index('rides_vehicle_idx').on(t.vehicleId, t.pickupAt),
-    uniqueIndex('rides_booking_leg_uq').on(t.bookingId, t.leg),
+    uniqueIndex('rides_booking_leg_uq').on(t.bookingId, t.leg, t.unit),
   ],
 );
 
@@ -704,6 +807,7 @@ export const invoices = pgTable(
     currency: text('currency').notNull().default('EUR'),
     locale: text('locale').notNull().default('de'),
     pdfKey: text('pdf_key'),
+    paidByVoucherCents: integer('paid_by_voucher_cents').notNull().default(0),
     issuedAt: ts('issued_at').notNull(),
     dueAt: ts('due_at'),
     paidAt: ts('paid_at'),
@@ -837,13 +941,15 @@ export const messages = pgTable(
     id: id(),
     driverId: uuid('driver_id').references(() => drivers.id, { onDelete: 'cascade' }),
     ticketId: uuid('ticket_id').references(() => supportTickets.id, { onDelete: 'cascade' }),
+    /** Internal note of the control room on a booking. */
+    bookingId: uuid('booking_id').references(() => bookings.id, { onDelete: 'cascade' }),
     senderUserId: uuid('sender_user_id').references(() => users.id, { onDelete: 'set null' }),
     fromStaff: boolean('from_staff').notNull(),
     body: text('body').notNull(),
     readAt: ts('read_at'),
     createdAt: createdAt(),
   },
-  (t) => [index('messages_driver_idx').on(t.driverId, t.createdAt), index('messages_ticket_idx').on(t.ticketId)],
+  (t) => [index('messages_driver_idx').on(t.driverId, t.createdAt), index('messages_ticket_idx').on(t.ticketId), index('messages_booking_idx').on(t.bookingId)],
 );
 
 export const notifications = pgTable(
@@ -919,4 +1025,23 @@ export const providerSettings = pgTable('provider_settings', {
   id: integer('id').primaryKey().default(1),
   data: jsonb('data').$type<ProviderSettingsData>().notNull(),
   updatedAt: updatedAt(),
+});
+
+/** Recent application errors for the system status page. */
+export const errorEvents = pgTable(
+  'error_events',
+  {
+    id: serial('id').primaryKey(),
+    message: text('message').notNull(),
+    context: jsonb('context').$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('error_events_created_idx').on(t.createdAt)],
+);
+
+/** Heartbeats of background parts: worker, backup, maintenance jobs. */
+export const systemStatus = pgTable('system_status', {
+  key: text('key').primaryKey(),
+  data: jsonb('data').$type<Record<string, unknown>>(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

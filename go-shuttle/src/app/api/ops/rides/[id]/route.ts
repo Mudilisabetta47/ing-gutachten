@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { actorFromSession } from '@/server/booking/context';
-import { assignRide, checkAssignment, suggestAssignments } from '@/server/dispatch/service';
+import { addVehicleSlot, assignRide, checkAssignment, removeVehicleSlot, suggestAssignments } from '@/server/dispatch/service';
 import { route } from '@/server/http/route';
 import { flushNotificationsSoon } from '@/server/notifications/dispatch';
 import { rideHistory } from '@/server/rides/service';
@@ -17,6 +17,14 @@ export const GET = route<undefined, P>({ auth: 'ops.dispatch' }, async ({ req, p
 });
 
 const body = z.object({ driverId: uuid.nullable(), vehicleId: uuid.nullable(), acknowledge: z.boolean().default(false) });
+
+export const PUT = route<undefined, P>({ auth: 'ops.dispatch' }, async ({ params, session, ip }) => {
+  await addVehicleSlot(uuid.parse(params.id), actorFromSession(session, ip));
+});
+
+export const DELETE = route<undefined, P>({ auth: 'ops.dispatch' }, async ({ params, session, ip }) => {
+  await removeVehicleSlot(uuid.parse(params.id), actorFromSession(session, ip));
+});
 
 export const POST = route<z.output<typeof body>, P>({ auth: 'ops.dispatch', body }, async ({ body, params, session, ip }) => {
   const result = await assignRide(uuid.parse(params.id), body, actorFromSession(session, ip));

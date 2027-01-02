@@ -18,9 +18,10 @@ try {
   await seedBase();
   console.log('Base setup complete.');
   if (demo) {
-    const logins = await seedDemo();
+    const { password, logins } = await seedDemo();
     console.log('\nTEST data loaded. Development logins:');
-    for (const l of logins) console.log(`  ${l.role.padEnd(16)} ${l.email.padEnd(28)} ${l.password}`);
+    for (const l of logins) console.log(`  ${l.role.padEnd(16)} ${l.email}`);
+    console.log(password ? `  Password: ${password}` : '  Password: unchanged (accounts already existed).');
   }
   await invalidate('vehicle-classes');
 } finally {

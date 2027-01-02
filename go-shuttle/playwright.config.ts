@@ -1,12 +1,20 @@
+import { randomBytes } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
+import { testDatabaseUrl } from './tests/db-url';
+
+// Generated once by the runner; worker processes inherit it through the environment.
+process.env.E2E_SECRET ??= randomBytes(32).toString('base64');
+process.env.E2E_KEY ??= randomBytes(32).toString('base64');
+process.env.E2E_PASSWORD ??= `E2e-${randomBytes(9).toString('base64url')}-7`;
 
 const PORT = 3100;
 export const E2E_ENV = {
-  DATABASE_URL: process.env.E2E_DATABASE_URL ?? 'postgres://goshuttle:goshuttle@localhost:5432/goshuttle_e2e',
+  DATABASE_URL: testDatabaseUrl('e2e', process.env.E2E_DATABASE_URL),
   REDIS_URL: process.env.E2E_REDIS_URL ?? 'redis://localhost:6379/3',
   APP_URL: `http://localhost:${PORT}`,
-  APP_SECRET: 'e2e-secret-e2e-secret-e2e-secret-e2e',
-  ENCRYPTION_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
+  APP_SECRET: process.env.E2E_SECRET,
+  ENCRYPTION_KEY: process.env.E2E_KEY,
+  DEMO_PASSWORD: process.env.E2E_PASSWORD,
   MAPS_PROVIDER: 'dev',
   ALLOW_DEV_MAPS: 'true',
   STORAGE_DIR: '.data/e2e-storage',

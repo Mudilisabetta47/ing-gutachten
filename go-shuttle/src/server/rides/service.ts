@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, lt } from 'drizzle-orm';
 import { audit } from '../audit';
+import { chargeWaitingTime, waitingMinutesBetween, type AfterCommit } from '../booking/adjustments';
 import type { Actor } from '../booking/context';
 import { bookingMailData } from '../booking/mail';
 import { completeBookingIfDone } from '../booking/service';
@@ -76,13 +77,16 @@ export async function advanceRide(rideId: string, driverId: string, input: Trans
     if (ride.odometerStartKm != null && input.odometerKm < ride.odometerStartKm) throw badRequest('odometer_invalid');
   }
 
+  let billing: AfterCommit = async () => {};
   const updated = await getDb().transaction(async (tx) => {
     const set: Partial<typeof rides.$inferInsert> = { status: input.to };
     const stamp = STAMP[input.to];
     if (stamp) set[stamp] = new Date();
     if (input.to === 'passenger_on_board') set.odometerStartKm = input.odometerKm;
     if (input.to === 'completed') set.odometerEndKm = input.odometerKm;
+    // Measured from arrival (or the agreed time) to boarding; the driver may correct it.
     if (input.waitingMinutes != null) set.waitingMinutes = input.waitingMinutes;
+    else if (input.to === 'passenger_on_board') set.waitingMinutes = waitingMinutesBetween(ride.arrivedAt, ride.pickupAt, new Date());
     if (input.signature) {
       set.signatureEnc = encrypt(input.signature);
       set.signedByName = input.signedByName ?? null;
@@ -103,11 +107,13 @@ export async function advanceRide(rideId: string, driverId: string, input: Trans
         const [vehicle] = await tx.select().from(vehicles).where(eq(vehicles.id, row.vehicleId));
         if (vehicle && input.odometerKm > vehicle.odometerKm) await tx.update(vehicles).set({ odometerKm: input.odometerKm }).where(eq(vehicles.id, vehicle.id));
       }
+      billing = await chargeWaitingTime(row.id, tx);
       await completeBookingIfDone(row.bookingId, tx);
     }
     await audit({ actorUserId: actor.userId, action: `ride.${input.to}`, entity: 'ride', entityId: rideId, ip: actor.ip }, tx);
     return row;
   });
+  await billing();
   await publish({ topic: 'ops', type: 'ride', rideId });
   await publish({ topic: `ride:${rideId}`, type: 'status' });
   return updated;

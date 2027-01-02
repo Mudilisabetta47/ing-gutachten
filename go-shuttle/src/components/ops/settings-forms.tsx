@@ -9,11 +9,12 @@ import { useAction } from '../app/use-action';
 import { Panel, TableWrap } from '../app/ui';
 
 const STATES = ['BW', 'BY', 'BE', 'BB', 'HB', 'HH', 'HE', 'MV', 'NI', 'NW', 'RP', 'SL', 'SN', 'ST', 'SH', 'TH'];
-const TEXT_KEYS = ['nightStart', 'nightEnd', 'holidayRegion', 'baseLabel'] as const;
+const TEXT_KEYS = ['nightStart', 'nightEnd', 'holidayRegion', 'baseLabel', 'waitingBilling'] as const;
 const NUMBER_KEYS = [
   'vatRatePercent', 'nightSurchargePercent', 'weekendSurchargePercent', 'holidaySurchargePercent', 'returnDiscountPercent', 'hourlyMinimumHours', 'hourlyIncludedKmPerHour',
-  'freeWaitingMinutes', 'freeWaitingMinutesAirport', 'minLeadTimeMinutes', 'maxAutoPriceKm', 'deadheadFreeKm', 'freeCancellationHours', 'lateCancellationFeePercent', 'quoteValidityMinutes', 'baseLat', 'baseLng',
+  'freeWaitingMinutes', 'freeWaitingMinutesAirport', 'minLeadTimeMinutes', 'maxAutoPriceKm', 'deadheadFreeKm', 'freeCancellationHours', 'lateCancellationFeePercent', 'quoteValidityMinutes', 'dayRateHours', 'baseLat', 'baseLng',
 ] as const;
+const OPTIONAL_SURCHARGES = ['nightSurchargePercent', 'weekendSurchargePercent', 'holidaySurchargePercent'];
 
 export function PricingSettingsForm({ settings }: { settings: PricingSettingsData }) {
   const t = useTranslations('ops.pricing');
@@ -34,10 +35,15 @@ export function PricingSettingsForm({ settings }: { settings: PricingSettingsDat
     <Panel title={t('settings')}>
       <p className="mb-4 text-sm text-muted">{t('notice')}</p>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[...NUMBER_KEYS.slice(0, 1), ...TEXT_KEYS.slice(0, 3), ...NUMBER_KEYS.slice(1), TEXT_KEYS[3]].map((k) => (
+        {[...NUMBER_KEYS.slice(0, 1), ...TEXT_KEYS.slice(0, 3), ...NUMBER_KEYS.slice(1), TEXT_KEYS[3], TEXT_KEYS[4]].map((k) => (
           <label key={k}>
             <span className="label">{t(k)}</span>
-            {k === 'holidayRegion' ? (
+            {k === 'waitingBilling' ? (
+              <select className="input" value={values[k]} onChange={(e) => set(k, e.target.value)}>
+                <option value="review">{t('waitingReview')}</option>
+                <option value="automatic">{t('waitingAutomatic')}</option>
+              </select>
+            ) : k === 'holidayRegion' ? (
               <select className="input" value={values[k]} onChange={(e) => set(k, e.target.value)}>
                 {STATES.map((s) => (
                   <option key={s}>{s}</option>
@@ -46,6 +52,7 @@ export function PricingSettingsForm({ settings }: { settings: PricingSettingsDat
             ) : (
               <input className="input" type={k === 'nightStart' || k === 'nightEnd' ? 'time' : 'text'} inputMode={(NUMBER_KEYS as readonly string[]).includes(k) ? 'decimal' : undefined} required value={values[k]} onChange={(e) => set(k, e.target.value)} />
             )}
+            {OPTIONAL_SURCHARGES.includes(k) && <span className="hint block">{t('surchargeHint')}</span>}
           </label>
         ))}
         <div className="sm:col-span-2 lg:col-span-4">
@@ -59,8 +66,8 @@ export function PricingSettingsForm({ settings }: { settings: PricingSettingsDat
   );
 }
 
-type Rate = { companyId: string; vehicleClassId: string; basePriceCents: number | null; perKmCents: number | null; perHourCents: number | null; minFareCents: number | null };
-const RATE_KEYS = ['basePriceCents', 'perKmCents', 'perHourCents', 'minFareCents'] as const;
+type Rate = { companyId: string; vehicleClassId: string; basePriceCents: number | null; perKmCents: number | null; perHourCents: number | null; minFareCents: number | null; perDayCents: number | null };
+const RATE_KEYS = ['basePriceCents', 'perKmCents', 'perHourCents', 'perDayCents', 'minFareCents'] as const;
 
 export function CompanyRates({ companies, classes, rates }: { companies: { id: string; name: string }[]; classes: { id: string; name: string }[]; rates: Rate[] }) {
   const t = useTranslations('ops.pricing');

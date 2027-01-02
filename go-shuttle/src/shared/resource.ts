@@ -22,6 +22,7 @@ export type ResourceMeta = {
   canDelete: boolean;
   canEdit: boolean;
   documents?: 'vehicle' | 'driver';
+  photo?: boolean;
 };
 
 export type ResourceRow = { id: string } & Record<string, unknown>;

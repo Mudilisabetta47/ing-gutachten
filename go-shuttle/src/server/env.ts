@@ -12,7 +12,8 @@ const optional = z
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_URL: z.string().default('http://localhost:3000'),
-  DATABASE_URL: z.string().default('postgres://goshuttle:goshuttle@localhost:5432/goshuttle'),
+  // No credentials here: without DATABASE_URL the local default relies on PGPASSWORD or peer auth.
+  DATABASE_URL: z.string().default('postgres://localhost:5432/goshuttle'),
   REDIS_URL: optional,
   APP_SECRET: optional,
   ENCRYPTION_KEY: optional,
@@ -54,6 +55,7 @@ export function env(): Env {
   if (cache) return cache;
   const parsed = schema.parse(process.env);
   if (parsed.NODE_ENV === 'production') {
+    if (!process.env.DATABASE_URL) throw new Error('Missing required environment variable DATABASE_URL in production');
     for (const key of ['APP_SECRET', 'ENCRYPTION_KEY'] as const) {
       if (!parsed[key]) throw new Error(`Missing required environment variable ${key} in production`);
     }

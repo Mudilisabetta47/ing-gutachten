@@ -19,8 +19,8 @@ export const quoteRequestSchema = z.object({
   pickupAt: localDateTime,
   returnAt: localDateTime.nullable().default(null),
   durationHours: z.number().int().min(1).max(24).nullable().default(null),
-  passengers: z.number().int().min(1).max(16),
-  luggage: z.number().int().min(0).max(30),
+  passengers: z.number().int().min(1).max(60),
+  luggage: z.number().int().min(0).max(80),
   extras: z.array(z.object({ code: z.string().max(40), quantity: z.number().int().min(0).max(10) })).max(10).default([]),
   extraWaitingMinutes: z.number().int().min(0).max(240).default(0),
   discountCode: z.string().trim().max(40).nullable().default(null),
@@ -57,6 +57,8 @@ export const bookingSchema = z.object({
   acceptTerms: z.literal(true),
   idempotencyKey: z.string().min(16).max(80),
   locale: z.enum(['de', 'en']).default('de'),
+  /** Set after the customer confirmed that a second, identical ride is intended. */
+  allowDuplicate: z.boolean().default(false),
 });
 
 export type BookingInput = z.input<typeof bookingSchema>;

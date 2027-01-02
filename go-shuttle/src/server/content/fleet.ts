@@ -1,7 +1,7 @@
 import type { FleetClass } from '@/components/site/fleet-showcase';
 import { pick } from '@/i18n/config';
 import { cached } from '../redis';
-import { fleetPhoto } from './media';
+import { fleetPhotoUrl } from './media';
 import { getVehicleClasses } from './queries';
 
 export async function fleetForLocale(locale: string): Promise<FleetClass[]> {
@@ -11,7 +11,8 @@ export async function fleetForLocale(locale: string): Promise<FleetClass[]> {
     name: pick(c.name, locale),
     description: pick(c.description, locale),
     examples: c.examples,
-    photo: fleetPhoto(c.code),
+    photo: fleetPhotoUrl(c),
+    onRequestOnly: c.onRequestOnly,
     maxPassengers: c.maxPassengers,
     maxLuggage: c.maxLuggage,
   }));

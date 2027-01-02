@@ -13,5 +13,6 @@ export const POST = route({ auth: 'optional', body: quoteRequestSchema, limit: {
     returnRoute: quote.returnRoute,
     serviceAreaOk: quote.serviceAreaOk,
     prices: quote.prices,
+    voucher: quote.voucher,
   };
 });

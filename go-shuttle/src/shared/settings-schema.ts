@@ -26,6 +26,8 @@ export const pricingSettingsSchema = z.object({
   freeCancellationHours: z.number().int().min(0).max(720),
   lateCancellationFeePercent: z.number().min(0).max(100),
   quoteValidityMinutes: z.number().int().min(5).max(1440),
+  dayRateHours: z.number().int().min(6).max(24),
+  waitingBilling: z.enum(['review', 'automatic']),
 });
 
 const s = z.string().trim().max(400);

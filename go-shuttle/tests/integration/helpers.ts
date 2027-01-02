@@ -66,13 +66,22 @@ export async function book(actor = actorFromSession(null), quote: Partial<QuoteR
 
 /** Stripe API stub: only session creation and refunds are faked; signatures stay real. */
 export function fakeStripe() {
-  const calls: { sessions: Stripe.Checkout.SessionCreateParams[]; refunds: Stripe.RefundCreateParams[] } = { sessions: [], refunds: [] };
+  const calls: { sessions: Stripe.Checkout.SessionCreateParams[]; refunds: Stripe.RefundCreateParams[]; expired: string[] } = { sessions: [], refunds: [], expired: [] };
+  const status = new Map<string, 'open' | 'complete' | 'expired'>();
   setStripeClient({
     checkout: {
       sessions: {
         create: async (params: Stripe.Checkout.SessionCreateParams) => {
           calls.sessions.push(params);
-          return { id: `cs_test_${calls.sessions.length}_${Date.now()}`, url: 'https://checkout.stripe.test/session' };
+          const id = `cs_test_${calls.sessions.length}_${Date.now()}`;
+          status.set(id, 'open');
+          return { id, url: 'https://checkout.stripe.test/session' };
+        },
+        retrieve: async (id: string) => ({ id, status: status.get(id) ?? 'open' }),
+        expire: async (id: string) => {
+          status.set(id, 'expired');
+          calls.expired.push(id);
+          return { id, status: 'expired' };
         },
       },
     },

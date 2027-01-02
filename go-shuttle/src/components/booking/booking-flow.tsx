@@ -26,6 +26,7 @@ type Quote = {
   returnRoute: StoredRoute | null;
   serviceAreaOk: boolean;
   prices: ClassPrice[];
+  voucher: { code: string; balanceCents: number } | null;
 };
 
 export type BookingFlowProps = {
@@ -186,6 +187,9 @@ export function BookingFlow(props: BookingFlowProps) {
   const price = quote?.prices.find((p) => p.code === classCode) ?? null;
   const chosenClass = props.classes.find((x) => x.code === classCode) ?? null;
   const onRequest = price != null && price.grossCents == null;
+  const voucherCents = quote?.voucher && price?.grossCents != null ? Math.min(quote.voucher.balanceCents, price.grossCents) : 0;
+  const covered = price?.grossCents != null && voucherCents >= price.grossCents;
+  const [duplicate, setDuplicate] = useState(false);
   const business = customerType === 'business';
 
   const next = (e: FormEvent) => {
@@ -211,11 +215,12 @@ export function BookingFlow(props: BookingFlowProps) {
       go(5);
     } else {
       if (!accepted) return setShowErrors(true);
-      void run(submit);
+      void run(() => submit());
     }
   };
 
-  const submit = async () => {
+  const submit = async (allowDuplicate = false) => {
+    setDuplicate(false);
     const needsBilling = !(business && props.company) && street && zip && city;
     const result = await api<{ reference: string; token: string; checkoutUrl: string | null; bookingId?: string }>('/api/bookings', {
       body: {
@@ -236,7 +241,11 @@ export function BookingFlow(props: BookingFlowProps) {
         acceptTerms: true,
         idempotencyKey: idempotency.current,
         locale,
+        allowDuplicate,
       },
+    }).catch((err: unknown) => {
+      if (err instanceof ApiClientError && err.code === 'possible_duplicate') setDuplicate(true);
+      throw err;
     });
     try {
       sessionStorage.removeItem('gs.booking.draft');
@@ -259,7 +268,7 @@ export function BookingFlow(props: BookingFlowProps) {
     ? t('payment.submitRequest')
     : method === 'invoice'
       ? t('payment.submitInvoice')
-      : props.paymentOnline
+      : props.paymentOnline && !covered
         ? t('payment.submitPay')
         : t('payment.submitBook');
 
@@ -350,7 +359,7 @@ export function BookingFlow(props: BookingFlowProps) {
                     {tripType === 'hourly' && (
                       <Field label={t('trip.duration')} className="col-span-2">
                         <select className="input" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-                          {Array.from({ length: 14 }, (_, i) => i + 1).map((h) => (
+                          {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
                             <option key={h} value={h}>
                               {h}
                             </option>
@@ -360,8 +369,8 @@ export function BookingFlow(props: BookingFlowProps) {
                     )}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Stepper label={t('trip.passengers')} value={passengers} min={1} max={16} onChange={setPassengers} />
-                    <Stepper label={t('trip.luggage')} value={luggage} min={0} max={20} onChange={setLuggage} />
+                    <Stepper label={t('trip.passengers')} value={passengers} min={1} max={60} onChange={setPassengers} />
+                    <Stepper label={t('trip.luggage')} value={luggage} min={0} max={80} onChange={setLuggage} />
                   </div>
                   {showErrors && !(date && time) && <p className="field-error">{t('trip.dateRequired')}</p>}
                 </div>
@@ -635,7 +644,11 @@ export function BookingFlow(props: BookingFlowProps) {
                         {t('payment.apply')}
                       </button>
                     </div>
-                    {discount && <p className="mt-2 text-sm text-ok">{t('payment.applied')}</p>}
+                    {discount && (
+                      <p className="mt-2 text-sm text-ok">
+                        {quote.voucher ? t('payment.voucherApplied', { rest: formatMoney(quote.voucher.balanceCents - voucherCents, locale) }) : t('payment.applied')}
+                      </p>
+                    )}
                   </div>
 
                   {!onRequest && (
@@ -673,9 +686,14 @@ export function BookingFlow(props: BookingFlowProps) {
           </AnimatePresence>
 
           {error && (
-            <p role="alert" className="mt-6 border-l-2 border-bad bg-bad/10 p-4 text-bad">
-              {error}
-            </p>
+            <div role="alert" className="mt-6 border-l-2 border-bad bg-bad/10 p-4 text-bad">
+              <p>{error}</p>
+              {duplicate && (
+                <button type="button" className="btn btn-secondary btn-sm mt-3" disabled={busy} onClick={() => void run(() => submit(true))}>
+                  {t('payment.duplicate')}
+                </button>
+              )}
+            </div>
           )}
 
           <div className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6">
@@ -716,7 +734,7 @@ export function BookingFlow(props: BookingFlowProps) {
             {price && chosenClass && (
               <motion.div key={`${price.code}-${price.grossCents}`} initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-4">
                 <p className="mb-2 font-medium">{chosenClass.name}</p>
-                <PriceBreakdown lines={price.lines} grossCents={price.grossCents} netCents={price.netCents} vatCents={price.vatCents} vatRate={price.vatRatePercent} />
+                <PriceBreakdown lines={price.lines} grossCents={price.grossCents} netCents={price.netCents} vatCents={price.vatCents} vatRate={price.vatRatePercent} voucherCents={voucherCents} />
                 {quote && price.grossCents != null && <p className="mt-3 text-xs text-muted">{t('summary.expires', { time: formatTime(quote.expiresAt, locale) })}</p>}
               </motion.div>
             )}
@@ -757,7 +775,19 @@ function Stepper({ label, value, min, max, onChange, hideLabel }: { label: strin
         <button type="button" className="grid size-12 place-items-center disabled:opacity-30" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`${label} −`}>
           <Icon name="minus" />
         </button>
-        <output className="min-w-10 text-center text-lg font-medium">{value}</output>
+        <input
+          type="number"
+          inputMode="numeric"
+          aria-label={label}
+          className="w-16 bg-transparent text-center text-lg font-medium [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => {
+            const n = Math.round(Number(e.target.value));
+            if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
+          }}
+        />
         <button type="button" className="grid size-12 place-items-center disabled:opacity-30" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`${label} +`}>
           <Icon name="plus" />
         </button>

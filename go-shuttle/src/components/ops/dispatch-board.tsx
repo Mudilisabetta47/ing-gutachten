@@ -18,6 +18,7 @@ export type BoardRide = {
   id: string;
   bookingId: string;
   reference: string;
+  unit: number;
   day: string;
   startMinute: number;
   durationMinutes: number;
@@ -420,6 +421,14 @@ function AssignPanel({ ride, driverId: initialDriver, vehicleId: initialVehicle,
             {ride.driverId && (
               <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void assign(null, null)}>
                 {t('unassign')}
+              </button>
+            )}
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void api(`/api/ops/rides/${ride.id}`, { method: 'PUT' }).then(onDone, (e) => setError(message(e)))}>
+              {t('addVehicle')}
+            </button>
+            {ride.unit > 1 && !ride.driverId && (
+              <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void api(`/api/ops/rides/${ride.id}`, { method: 'DELETE' }).then(onDone, (e) => setError(message(e)))}>
+                {t('removeVehicle')}
               </button>
             )}
             <button
