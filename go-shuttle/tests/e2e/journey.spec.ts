@@ -19,7 +19,7 @@ test('from booking to completed ride', async ({ browser }) => {
   const admin = await (await browser.newContext()).newPage();
   await signIn(admin, 'admin');
   await enrolTwoFactor(admin);
-  await expect(admin.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Leitstelle' })).toBeVisible();
 
   // Finance records the payment (e.g. bank transfer) which confirms the ride.
   await admin.goto('/ops/bookings');

@@ -1,6 +1,9 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { getDb } from '../db';
-import { drivers, messages, supportTickets, users } from '../db/schema';
+import { drivers, messages, rides, shifts, supportTickets, users } from '../db/schema';
+import { audit } from '../audit';
+import type { Actor } from '../booking/context';
+import { LIVE_STATUSES } from '../tracking';
 import { env } from '../env';
 import { notFound } from '../http/errors';
 import { enqueueNotification } from '../notifications/outbox';
@@ -58,3 +61,19 @@ export const unreadFromDrivers = () =>
     .innerJoin(drivers, eq(drivers.id, messages.driverId))
     .innerJoin(users, eq(users.id, drivers.userId))
     .where(and(eq(messages.fromStaff, false), isNull(messages.readAt)));
+
+/** One message to every driver who is on shift or driving right now. */
+export async function broadcastToDrivers(body: string, actor: Actor) {
+  const db = getDb();
+  const now = new Date();
+  const [onShift, driving] = await Promise.all([
+    db.select({ id: shifts.driverId }).from(shifts).where(and(lte(shifts.startsAt, now), gte(shifts.endsAt, now))),
+    db.select({ id: rides.driverId }).from(rides).where(inArray(rides.status, LIVE_STATUSES)),
+  ]);
+  const ids = [...new Set([...onShift, ...driving].flatMap((r) => (r.id ? [r.id] : [])))];
+  if (!ids.length) return 0;
+  await db.insert(messages).values(ids.map((driverId) => ({ driverId, senderUserId: actor.userId, fromStaff: true, body })));
+  await audit({ actorUserId: actor.userId, action: 'drivers.broadcast', entity: 'driver', data: { recipients: ids.length }, ip: actor.ip });
+  for (const id of ids) await publish({ topic: `driver:${id}`, type: 'message' });
+  return ids.length;
+}

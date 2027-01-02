@@ -3,13 +3,8 @@ import { PageTitle, Panel, TableWrap } from '@/components/app/ui';
 import { BarChart } from '@/components/portal/bar-chart';
 import { requireCompanyPage } from '@/server/business/page';
 import { companyStatistics } from '@/server/reporting/stats';
+import { niceTicks } from '@/shared/chart';
 import { formatMoney } from '@/shared/money';
-
-/** Rounds the axis maximum to a readable step. */
-function niceTicks(max: number) {
-  const step = [1, 2, 5, 10].map((f) => f * 10 ** Math.floor(Math.log10(Math.max(max, 100) / 4))).find((s) => s * 4 >= max) ?? max / 4;
-  return [0, 1, 2, 3, 4].map((i) => i * step);
-}
 
 export default async function Page({ params }: { params: Promise<{ locale: 'de' | 'en' }> }) {
   const { locale } = await params;

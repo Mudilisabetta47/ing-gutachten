@@ -6,7 +6,7 @@ test('protected areas require a session', async ({ page, request }) => {
     await page.goto(path);
     await expect(page).toHaveURL(/\/auth\/login/);
   }
-  expect((await request.get('/api/ops/live')).status()).toBe(401);
+  expect((await request.get('/api/ops/console')).status()).toBe(401);
   expect((await request.get('/api/driver/chat')).status()).toBe(401);
 });
 
@@ -14,7 +14,7 @@ test('roles cannot cross areas', async ({ page }) => {
   await signIn(page, 'kunde');
   expect((await page.goto('/ops'))!.status()).toBe(404);
   expect((await page.goto('/driver'))!.status()).toBe(404);
-  expect((await page.request.get('/api/ops/live')).status()).toBe(403);
+  expect((await page.request.get('/api/ops/console')).status()).toBe(403);
 });
 
 test('headers, CSRF, tracking and webhook protection', async ({ request }) => {

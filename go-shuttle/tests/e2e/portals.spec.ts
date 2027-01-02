@@ -52,11 +52,12 @@ test('dispatcher sees operations but no pricing, finance or users', async ({ pag
   await enrolTwoFactor(page);
   await expect(page.getByRole('link', { name: 'Disposition' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Preise' })).toHaveCount(0);
-  for (const path of ['/ops/pricing', '/ops/users', '/ops/invoices', '/ops/audit']) {
+  for (const path of ['/ops/pricing', '/ops/users', '/ops/invoices', '/ops/audit', '/ops/reports']) {
     expect((await page.goto(path))!.status()).toBe(404);
   }
   expect((await page.request.post('/api/ops/resources/extras', { data: {}, headers: { origin: 'http://localhost:3100' } })).status()).toBe(403);
-  for (const path of ['/ops/fleet', '/ops/drivers', '/ops/shifts', '/ops/live', '/ops/support', '/ops/dispatch?view=week', '/ops/dispatch?view=month']) {
+  expect((await page.request.get('/api/ops/reports/export?type=invoices&month=2027-01')).status()).toBe(403);
+  for (const path of ['/ops', '/ops/fleet', '/ops/drivers', '/ops/shifts', '/ops/support', '/ops/dispatch?view=week', '/ops/dispatch?view=month']) {
     expect((await page.goto(path))!.status(), path).toBe(200);
   }
 });

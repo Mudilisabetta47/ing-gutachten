@@ -57,6 +57,7 @@ export const pathnames = {
 
   '/ops': same('/ops'),
   '/ops/dispatch': same('/ops/dispatch'),
+  '/ops/reports': same('/ops/reports'),
   '/ops/bookings': same('/ops/bookings'),
   '/ops/bookings/new': same('/ops/bookings/new'),
   '/ops/bookings/[id]': same('/ops/bookings/[id]'),

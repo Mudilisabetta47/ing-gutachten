@@ -151,3 +151,13 @@ html.lenis, html.lenis body { height: auto; }
 /* A pinned scene takes the whole screen; the header returns on keyboard focus. */
 header.fixed { transition-property: background-color, border-color, transform; }
 html[data-immersive] header.fixed:not(:focus-within) { transform: translateY(-100%); }
+
+/* A new order in the control room lights up briefly. */
+@keyframes console-fresh {
+  from { background-color: rgb(36 84 244 / 0.45); }
+  to { background-color: transparent; }
+}
+.console-fresh { animation: console-fresh 8s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .console-fresh { animation: none; outline: 1px solid rgb(36 84 244); }
+}

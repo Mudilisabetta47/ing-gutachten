@@ -15,16 +15,16 @@ export default async function OpsLayout({ children, params }: { children: ReactN
   const t = await getTranslations('ops');
   const stats = await dashboard();
   const all: (NavItem & { permission: Permission })[] = [
-    { href: '/ops', label: t('nav.dashboard'), icon: 'grid', permission: 'ops.access' },
+    { href: '/ops', label: t('nav.dashboard'), icon: 'navigation', permission: 'ops.dispatch', badge: stats.warnings.delayed },
     { href: '/ops/dispatch', label: t('nav.dispatch'), icon: 'calendar', permission: 'ops.dispatch', badge: stats.warnings.unassigned },
     { href: '/ops/bookings', label: t('nav.bookings'), icon: 'ticket', permission: 'ops.bookings', badge: stats.openRequests + stats.warnings.cancellations },
-    { href: '/ops/live', label: t('nav.live'), icon: 'navigation', permission: 'ops.dispatch', badge: stats.warnings.delayed },
     { href: '/ops/fleet', label: t('nav.fleet'), icon: 'car', permission: 'ops.fleet', badge: stats.warnings.damages },
     { href: '/ops/drivers', label: t('nav.drivers'), icon: 'steering', permission: 'ops.drivers' },
     { href: '/ops/shifts', label: t('nav.shifts'), icon: 'clock', permission: 'ops.drivers' },
     { href: '/ops/companies', label: t('nav.companies'), icon: 'briefcase', permission: 'ops.companies' },
     { href: '/ops/pricing', label: t('nav.pricing'), icon: 'sliders', permission: 'ops.pricing' },
     { href: '/ops/invoices', label: t('nav.invoices'), icon: 'invoice', permission: 'ops.finance' },
+    { href: '/ops/reports', label: t('nav.reports'), icon: 'grid', permission: 'ops.finance' },
     { href: '/ops/support', label: t('nav.support'), icon: 'headset', permission: 'ops.support', badge: stats.warnings.tickets },
     { href: '/ops/content', label: t('nav.content'), icon: 'file', permission: 'ops.content' },
     { href: '/ops/users', label: t('nav.users'), icon: 'lock', permission: 'ops.users' },

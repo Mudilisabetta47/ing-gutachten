@@ -1,9 +1,7 @@
-import { LiveView } from '@/components/ops/live-view';
-import { requirePage } from '@/server/auth/guard';
-import { liveOverview } from '@/server/dispatch/live';
+import { redirect } from '@/i18n/navigation';
 
-export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
+/** The live view is part of the control room now; old bookmarks keep working. */
+export default async function Page({ params }: { params: Promise<{ locale: 'de' | 'en' }> }) {
   const { locale } = await params;
-  await requirePage(locale, 'ops.dispatch');
-  return <LiveView initial={await liveOverview()} mapStyleUrl={process.env.MAP_STYLE_URL || null} />;
+  redirect({ href: '/ops', locale });
 }
