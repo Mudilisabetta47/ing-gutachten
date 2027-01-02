@@ -66,6 +66,7 @@ export default {
     },
   },
   fleet: {
+    details: 'Details ansehen', requestQuote: 'Angebot anfragen', groupSize: 'Gruppengröße nach Absprache', examplesNote: 'Die Modelle sind Beispiele für die Fahrzeugkategorie, keine Zusage eines bestimmten Fahrzeugs.', occasions: 'Typische Anlässe', onBoard: 'Das bekommen Sie', matchingServices: 'Passende Leistungen', otherClasses: 'Weitere Klassen', photoNote: 'Symbolfoto', overview: 'Fahrzeugklassen im Überblick', 
     eyebrow: 'Fahrzeugklassen',
     title: 'Für jeden Anlass die passende Klasse',
     text: 'Verbindliche Kapazitäten je Klasse. Die genannten Modelle sind Beispiele für die Fahrzeugkategorie, keine Zusage eines bestimmten Fahrzeugs.',

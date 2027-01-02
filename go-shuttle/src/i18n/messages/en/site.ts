@@ -68,6 +68,7 @@ const site: typeof de = {
     },
   },
   fleet: {
+    details: 'View details', requestQuote: 'Request a quote', groupSize: 'Group size by arrangement', examplesNote: 'Models are examples of the category, not a promise of a particular vehicle.', occasions: 'Typical occasions', onBoard: 'What you get', matchingServices: 'Matching services', otherClasses: 'Other classes', photoNote: 'Illustrative photo', overview: 'Vehicle classes at a glance', 
     eyebrow: 'Vehicle classes',
     title: 'The right class for every occasion',
     text: 'Binding capacities per class. The models listed are examples of the category, not a promise of a specific vehicle.',

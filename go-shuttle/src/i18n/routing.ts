@@ -8,6 +8,7 @@ export const pathnames = {
   '/services': { de: '/leistungen', en: '/services' },
   '/services/[slug]': { de: '/leistungen/[slug]', en: '/services/[slug]' },
   '/fleet': { de: '/fahrzeuge', en: '/fleet' },
+  '/fleet/[class]': { de: '/fahrzeuge/[class]', en: '/fleet/[class]' },
   '/locations': { de: '/standorte', en: '/locations' },
   '/locations/[city]': { de: '/chauffeurservice/[city]', en: '/chauffeur-service/[city]' },
   '/airport-transfers': { de: '/flughafentransfer', en: '/airport-transfer' },

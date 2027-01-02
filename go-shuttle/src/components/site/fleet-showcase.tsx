@@ -4,7 +4,9 @@ import { AnimatePresence, motion, useInView } from 'motion/react';
 import { useReducedMotion } from '@/components/motion/use-reduced-motion';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from '@/i18n/navigation';
+import { fleetSlug } from '@/content/fleet';
+import { Link, useRouter } from '@/i18n/navigation';
+import { useLocale } from 'next-intl';
 import { saveDraft } from '../booking/draft';
 import { Frame } from '../media/frame';
 import { Icon } from '../ui/icon';
@@ -22,6 +24,7 @@ export type FleetClass = {
 
 function Specs({ item }: { item: FleetClass }) {
   const t = useTranslations('site.fleet');
+  const locale = useLocale() === 'de' ? 'de' : 'en';
   const router = useRouter();
   return (
     <>
@@ -30,7 +33,7 @@ function Specs({ item }: { item: FleetClass }) {
         <div className="flex justify-between gap-6 border-b border-line py-2.5">
           <dt className="text-muted">{t('capacity')}</dt>
           <dd className="text-right">
-            {t('passengers', { count: item.maxPassengers })}, {t('luggage', { count: item.maxLuggage })}
+            {item.onRequestOnly ? t('groupSize') : `${t('passengers', { count: item.maxPassengers })}, ${t('luggage', { count: item.maxLuggage })}`}
           </dd>
         </div>
         {item.examples && (
@@ -42,16 +45,29 @@ function Specs({ item }: { item: FleetClass }) {
           </div>
         )}
       </dl>
-      <button
-        type="button"
-        className="link-arrow mt-6 text-royal-500"
-        onClick={() => {
-          saveDraft({ classCode: item.code });
-          router.push('/booking');
-        }}
-      >
-        {t('choose')} <Icon name="arrow" size={18} />
-      </button>
+      <div className="mt-6 flex flex-wrap items-center gap-8">
+        {item.onRequestOnly ? (
+          <Link href={{ pathname: '/fleet/[class]', params: { class: fleetSlug(item.code, locale) } }} className="link-arrow text-royal-500">
+            {t('requestQuote')} <Icon name="arrow" size={18} />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="link-arrow text-royal-500"
+            onClick={() => {
+              saveDraft({ classCode: item.code });
+              router.push('/booking');
+            }}
+          >
+            {t('choose')} <Icon name="arrow" size={18} />
+          </button>
+        )}
+        {!item.onRequestOnly && (
+          <Link href={{ pathname: '/fleet/[class]', params: { class: fleetSlug(item.code, locale) } }} className="link-arrow text-muted">
+            {t('details')}
+          </Link>
+        )}
+      </div>
     </>
   );
 }
